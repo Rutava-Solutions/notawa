@@ -2,7 +2,7 @@
   <img src="src/assets/notawa-logo.png" alt="Notawa Logo" width="112" height="112" />
   <h1>Notawa</h1>
   <p>
-    <strong>A fast, pitch-black desktop file reader and editor built with Tauri v2, Rust, React 19, Tailwind CSS v4, and shadcn/ui.</strong>
+    <strong>A fast, lightweight desktop file reader and editor built with Tauri v2, Rust, React 19, Tailwind CSS v4, and shadcn/ui.</strong>
   </p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-e2b86b?style=flat-square" alt="MIT License" /></a>
@@ -19,7 +19,7 @@
 
 Notawa is a lightweight, distraction-free alternative to heavy Electron editors and barebones system notepads. Powered by the OS native WebView and a multi-threaded Rust backend, it opens instantaneously, keeps memory usage low, and protects your work with **Hot Exit** session recovery.
 
-- **True Pitch-Black Default Theme:** Calibrated `#000000` OLED canvas with high-contrast syntax highlighting, plus Light and System modes.
+- **True Dark OLED Default Theme:** Calibrated `#000000` canvas with high-contrast syntax highlighting, plus Light and System modes.
 - **Hot Exit & Crash Recovery:** Continuously caches unsaved edits and untitled drafts under your OS app-data `recovery/` directory without touching files on disk until saved. Close immediately without blocking prompts (or re-enable close confirmations in Settings).
 - **Plain Text (`CodeMirror 6`):** Line numbers, undo/redo, find & replace (`Ctrl+F` / `Ctrl+H`), rectangular selection, and multi-cursor editing (`Alt+Click` / `Ctrl+D`).
 - **Markdown Dual View (`react-markdown` + GFM):** Switch effortlessly between **Raw text**, **Split view** with two-way synchronized scrolling, and **Preview**.
@@ -29,8 +29,8 @@ Notawa is a lightweight, distraction-free alternative to heavy Electron editors 
 
 ## Screenshots
 
-### Markdown Split View (Pitch Black)
-![Markdown Split View in Pitch Black](screen-shots/01-markdown-split-pitch-black.png)
+### Markdown Split View (Dark Mode)
+![Markdown Split View in Dark Mode](screen-shots/01-markdown-split-dark.png)
 
 ### JSON Table View with Nested Lists & Copy Actions
 ![JSON Table View](screen-shots/02-json-table-view.png)
@@ -39,7 +39,7 @@ Notawa is a lightweight, distraction-free alternative to heavy Electron editors 
 ![Nested JSON Drill-Down](screen-shots/03-nested-json-drilldown.png)
 
 ### Settings & Keyboard Shortcuts
-![Settings Modal in Pitch Black](screen-shots/04-settings-pitch-black.png)
+![Settings Modal in Dark Mode](screen-shots/04-settings-dark.png)
 
 ### CSV Table View (Light Theme)
 ![CSV Table View in Light Mode](screen-shots/05-csv-table-light-mode.png)
@@ -107,7 +107,7 @@ pnpm tauri build
 ```text
 ├── src/                        # React 19 + TypeScript + Tailwind CSS v4 frontend
 │   ├── components/
-│   │   ├── CodeEditor.tsx      # CodeMirror 6 with custom Pitch Black & Light themes
+│   │   ├── CodeEditor.tsx      # CodeMirror 6 with custom Dark & Light themes
 │   │   ├── DataTableView.tsx   # Virtualized TanStack Table, cell copy & nested JSON drill-down
 │   │   ├── MarkdownPreview.tsx # GFM Markdown renderer with synced scroll
 │   │   ├── Toolbar.tsx         # Context-aware view switcher & file actions

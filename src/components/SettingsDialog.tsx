@@ -23,7 +23,7 @@ interface SettingsDialogProps {
 }
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
-  { value: "dark", label: "Pitch black" },
+  { value: "dark", label: "Dark" },
   { value: "light", label: "Light" },
   { value: "system", label: "System" },
 ];

@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notawa — The 4.37 MB Notepad Killer (Tauri v2 + Rust)</title>
+    <meta
+      name="description"
+      content="Notawa is the 4.37 MB Notepad killer built with Tauri v2 and Rust. Instant startup, Hot Exit crash recovery, Markdown split preview, and virtualized CSV/JSON tables with nested JSON drill-down."
+    />
+    <meta
+      name="keywords"
+      content="Notawa, lightweight text editor, Tauri v2 editor, Rust desktop editor, Hot Exit recovery, Markdown split preview, JSON table viewer, CSV viewer, open source text editor, Rutava Solutions"
+    />
+    <meta name="author" content="Rutava Solutions" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://rutava.solutions/notawa/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Notawa by Rutava Solutions" />
+    <meta
+      property="og:title"
+      content="Notawa — The 4.37 MB Notepad Killer"
+    />
+    <meta
+      property="og:description"
+      content="Sub-second startup, 4.37 MB native binary, Hot Exit unsaved draft recovery, Markdown synchronized split view, and virtualized CSV/JSON tables powered by Rust."
+    />
+    <meta property="og:url" content="https://rutava.solutions/notawa/" />
+    <meta
+      property="og:image"
+      content="assets/screenshots/01-markdown-split-dark.png"
+    />
+    <meta
+      property="og:image:alt"
+      content="Notawa desktop editor showing Markdown split view in dark mode"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Notawa — The 4.37 MB Notepad Killer"
+    />
+    <meta
+      name="twitter:description"
+      content="Fast, open-source Tauri v2 + Rust file reader and editor with Hot Exit, Markdown split preview, and nested JSON table drill-down."
+    />
+    <meta
+      name="twitter:image"
+      content="assets/screenshots/01-markdown-split-dark.png"
+    />
+
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <link rel="stylesheet" href="styles.css" />
+
+    <!-- Schema.org JSON-LD Graph -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://rutava.solutions/#organization",
+            "name": "Rutava Solutions",
+            "url": "https://rutava.solutions",
+            "email": "info@rutava.solutions",
+            "telephone": "+918018801808",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://rutava.solutions/_astro/logo-dark.CGGyetuD.webp"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+918018801808",
+              "email": "info@rutava.solutions",
+              "contactType": "customer support",
+              "availableLanguage": "English"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://rutava.solutions/notawa/#website",
+            "url": "https://rutava.solutions/notawa/",
+            "name": "Notawa",
+            "publisher": { "@id": "https://rutava.solutions/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://rutava.solutions/notawa/#software",
+            "name": "Notawa",
+            "applicationCategory": "DeveloperApplication",
+            "applicationSubCategory": "Text Editor",
+            "operatingSystem": "Windows, macOS, Linux",
+            "softwareVersion": "0.1.0",
+            "fileSize": "4.37 MB",
+            "downloadUrl": "https://github.com/Rutava-Solutions/notawa/releases/download/Beta/Notawa_0.1.0_x64_en-US.msi",
+            "license": "https://opensource.org/licenses/MIT",
+            "isAccessibleForFree": true,
+            "description": "Free 4.37 MB cross-platform Notepad killer and desktop file editor built with Tauri v2, Rust, React 19, Tailwind CSS v4, CodeMirror 6, and TanStack Table.",
+            "author": { "@id": "https://rutava.solutions/#organization" },
+            "publisher": { "@id": "https://rutava.solutions/#organization" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Hot Exit silent draft persistence and crash recovery",
+              "Markdown Raw Text, Formatted Preview, and Synchronized Split View",
+              "Background Rust CSV and JSON parsing up to 50 MB",
+              "Virtualized TanStack Table with nested JSON drill-down and cell copy",
+              "CodeMirror 6 multi-cursor editing, find and replace, and syntax highlighting"
+            ],
+            "screenshot": [
+              {
+                "@type": "ImageObject",
+                "url": "assets/screenshots/01-markdown-split-dark.png",
+                "caption": "Markdown Split View in Dark Mode"
+              },
+              {
+                "@type": "ImageObject",
+                "url": "assets/screenshots/02-json-table-view.png",
+                "caption": "JSON Table View with nested lists and clipboard copy buttons"
+              },
+              {
+                "@type": "ImageObject",
+                "url": "assets/screenshots/03-nested-json-drilldown.png",
+                "caption": "Nested JSON drill-down with breadcrumb bar"
+              }
+            ]
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Notawa Source Code",
+            "codeRepository": "https://github.com/Rutava-Solutions/notawa",
+            "programmingLanguage": ["Rust", "TypeScript", "React"],
+            "runtimePlatform": "Tauri v2",
+            "license": "https://opensource.org/licenses/MIT",
+            "author": { "@id": "https://rutava.solutions/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://rutava.solutions/notawa/#webpage",
+            "url": "https://rutava.solutions/notawa/",
+            "name": "Notawa — The 4.37 MB Notepad Killer",
+            "datePublished": "2026-12-12",
+            "dateModified": "2026-12-12",
+            "isPartOf": { "@id": "https://rutava.solutions/notawa/#website" },
+            "about": { "@id": "https://rutava.solutions/notawa/#software" },
+            "author": { "@id": "https://rutava.solutions/#organization" }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#top" class="brand" aria-label="Notawa home">
+          <img src="assets/notawa-logo.png" alt="Notawa logo" width="26" height="26" />
+          <span>Notawa</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary sections">
+          <a href="#capabilities">Capabilities</a>
+          <a href="#gallery">Screenshots</a>
+          <a href="#architecture">Build &amp; Specs</a>
+          <a href="#about">About</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            href="https://github.com/Rutava-Solutions/notawa"
+            class="btn btn-icon"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Notawa on GitHub"
+            title="GitHub Repository"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1.27a11 11 0 0 0-3.48 21.46c.55.1.73-.24.73-.53v-1.85c-3.03.66-3.67-1.45-3.67-1.45-.5-1.27-1.22-1.6-1.22-1.6-.99-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.97 1.66 2.55 1.18 3.17.9.1-.7.38-1.18.69-1.45-2.42-.28-4.96-1.21-4.96-5.38 0-1.19.42-2.16 1.12-2.92-.11-.28-.49-1.39.11-2.89 0 0 .92-.29 3 1.12a10.4 10.4 0 0 1 5.46 0c2.08-1.41 3-1.12 3-1.12.6 1.5.22 2.61.11 2.89.7.76 1.12 1.73 1.12 2.92 0 4.18-2.55 5.1-4.98 5.37.39.34.74 1.01.74 2.04v3.02c0 .29.18.63.74.52A11 11 0 0 0 12 1.27Z" />
+            </svg>
+          </a>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="btn btn-icon"
+            aria-label="Toggle color theme"
+            title="Switch color theme"
+          >
+            <svg
+              class="theme-icon-moon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg
+              class="theme-icon-sun"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+          </button>
+          <a
+            href="https://github.com/Rutava-Solutions/notawa/releases/download/Beta/Notawa_0.1.0_x64_en-US.msi"
+            class="btn btn-primary"
+          >
+            Download Now
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Hero + Interactive Product Frame -->
+      <section id="top" class="hero">
+        <div class="container">
+          <div class="hero-top">
+            <h1>The 4.37 MB Notepad Killer.</h1>
+
+            <div class="hero-aside">
+              <p class="hero-lead">
+                Ditch bloated 150 MB Electron editors and fragile system notepads. Notawa launches
+                instantly, survives crashes with Hot Exit recovery, renders live Markdown split
+                previews, and turns 50 MB CSV or nested JSON files into crisp, copyable tables.
+              </p>
+
+              <div class="hero-cta-row">
+                <a
+                  href="https://github.com/Rutava-Solutions/notawa/releases/download/Beta/Notawa_0.1.0_x64_en-US.msi"
+                  class="btn btn-primary"
+                >
+                  Download Now (4.37 MB)
+                </a>
+                <a
+                  href="https://github.com/Rutava-Solutions/notawa"
+                  class="btn"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub Repo
+                </a>
+                <a href="#gallery" class="btn">Screenshots</a>
+              </div>
+
+              <ul class="hero-facts" aria-label="Verified software metrics">
+                <li class="fact-highlight">4.37 MB Windows .exe</li>
+                <li>Up to 50 MB CSV &amp; JSON</li>
+                <li>Tauri v2 + Rust</li>
+                <li>MIT Open Source</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="editor-frame" aria-label="Interactive Notawa workspace preview">
+            <div class="editor-tablist" role="tablist" aria-label="Workspace tabs">
+              <button
+                type="button"
+                role="tab"
+                class="editor-tab"
+                aria-selected="true"
+                data-src="assets/screenshots/01-markdown-split-dark.png"
+                data-alt="Notawa Markdown Split View in dark mode"
+                data-file="D:\Projects\notawa\architecture.md · Draft cached"
+                data-mode="Markdown · Split View"
+              >
+                <span>architecture.md</span>
+                <span class="tab-dot" aria-hidden="true"></span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="editor-tab"
+                aria-selected="false"
+                data-src="assets/screenshots/02-json-table-view.png"
+                data-alt="Notawa JSON Table View with nested lists and clipboard copy buttons"
+                data-file="D:\Projects\notawa\workspace.json"
+                data-mode="JSON · Table View"
+              >
+                <span>workspace.json</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="editor-tab"
+                aria-selected="false"
+                data-src="assets/screenshots/03-nested-json-drilldown.png"
+                data-alt="Notawa nested JSON drill-down table with breadcrumb navigation"
+                data-file="D:\Projects\notawa\workspace.json › Root › services"
+                data-mode="JSON · Nested Drill-Down"
+              >
+                <span>services [ ]</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="editor-tab"
+                aria-selected="false"
+                data-src="assets/screenshots/04-settings-dark.png"
+                data-alt="Notawa settings dialog showing Hot Exit, word wrap, and shortcuts"
+                data-file="Notawa Settings"
+                data-mode="Dark Mode · Hot Exit On"
+              >
+                <span>settings</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="editor-tab"
+                aria-selected="false"
+                data-src="assets/screenshots/05-csv-table-light-mode.png"
+                data-alt="Notawa CSV Table View in Light theme"
+                data-file="D:\Projects\notawa\benchmarks.csv"
+                data-mode="CSV · Light Theme"
+              >
+                <span>benchmarks.csv</span>
+              </button>
+            </div>
+
+            <div class="editor-stage">
+              <img
+                id="hero-preview-img"
+                src="assets/screenshots/01-markdown-split-dark.png"
+                alt="Notawa Markdown Split View in dark mode"
+                width="2560"
+                height="1600"
+              />
+            </div>
+
+            <div class="editor-statusbar">
+              <span id="status-file">D:\Projects\notawa\architecture.md · Draft cached</span>
+              <span id="status-mode">Markdown · Split View</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Capabilities -->
+      <section id="capabilities" class="section">
+        <div class="container">
+          <div class="section-head">
+            <h2>Why developers replace Notepad &amp; bloated editors with Notawa.</h2>
+            <p class="section-intro">
+              Built for everyday text, Markdown, CSV, and deeply nested JSON—with zero Electron RAM
+              tax, zero save-dialog friction, and one-click field copying.
+            </p>
+          </div>
+
+          <div class="spec-list">
+            <article class="spec-row">
+              <h3 class="spec-title">Hot Exit &amp; Atomic Recovery</h3>
+              <p class="spec-body">
+                Unsaved edits and untitled drafts are debounced and atomically written
+                (<code>write</code> + <code>rename</code>) to your OS app-data
+                <code>recovery/drafts/</code> folder without altering
+                files on disk. Close Notawa immediately—everything restores on next launch, with
+                clear notices if a disk file moved while you were away.
+              </p>
+              <div class="spec-meta">
+                <strong>Optional prompt:</strong> Toggle in Settings<br />
+                <strong>Draft flush:</strong> 240 ms + on close
+              </div>
+            </article>
+
+            <article class="spec-row">
+              <h3 class="spec-title">Markdown Split &amp; Preview</h3>
+              <p class="spec-body">
+                Toggle between Raw text, Preview, and Side-by-Side Split View. Powered by
+                CodeMirror 6 and GitHub-Flavored Markdown (<code>remark-gfm</code>) with two-way
+                ratio-synchronized scrolling for headings, tables, task lists, blockquotes, and
+                fenced code blocks.
+              </p>
+              <div class="spec-meta">
+                <strong>Modes:</strong> Raw text · Split · Preview<br />
+                <strong>Formats:</strong> .md, .markdown, .mdx
+              </div>
+            </article>
+
+            <article class="spec-row">
+              <h3 class="spec-title">CSV &amp; Nested JSON Tables</h3>
+              <p class="spec-body">
+                Rust parses files up to 50 MB on background worker threads, surfacing exact line
+                and column errors for malformed JSON or uneven CSV columns. Nested JSON lists and
+                objects render as structured chips with breadcrumb drill-down, 1-click clipboard copy
+                buttons on every field, and double-click edits synced back to JSON/CSV.
+              </p>
+              <div class="spec-meta">
+                <strong>Engine:</strong> Rust + TanStack Virtual<br />
+                <strong>Actions:</strong> Sort, filter, copy, edit, pretty/minify
+              </div>
+            </article>
+
+            <article class="spec-row">
+              <h3 class="spec-title">Plain Text &amp; Multi-Cursor</h3>
+              <p class="spec-body">
+                Edit logs, config files, and scratchpads with line numbers, active-line highlight,
+                undo/redo history, find &amp; replace (<code>Ctrl+F</code> / <code>Ctrl+H</code>),
+                rectangular column selection, and multi-cursor editing (<code>Alt+Click</code> or
+                <code>Ctrl+D</code>).
+              </p>
+              <div class="spec-meta">
+                <strong>Guards:</strong> 8 KB binary probe, UTF-8 BOM<br />
+                <strong>Input:</strong> Native dialogs &amp; drag-and-drop
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screenshots -->
+      <section id="gallery" class="section">
+        <div class="container">
+          <div class="section-head">
+            <h2>Captured directly from the production build.</h2>
+            <p class="section-intro">
+              Click any screenshot to inspect full-resolution details across Dark and Light
+              themes.
+            </p>
+          </div>
+
+          <div class="gallery-grid">
+            <figure class="gallery-item featured">
+              <button type="button" class="gallery-trigger" aria-label="Zoom Markdown Split View screenshot">
+                <img
+                  src="assets/screenshots/01-markdown-split-dark.png"
+                  alt="Markdown Split View in dark mode showing syntax highlighting and GFM preview"
+                />
+              </button>
+              <figcaption>
+                <strong>Markdown Split View (Dark Mode)</strong>
+                <span>#000000 canvas · synchronized scroll</span>
+              </figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <button type="button" class="gallery-trigger" aria-label="Zoom JSON Table View screenshot">
+                <img
+                  src="assets/screenshots/02-json-table-view.png"
+                  alt="JSON Table View showing nested arrays, object pills, and copy icon buttons"
+                />
+              </button>
+              <figcaption>
+                <strong>JSON Table View &amp; Cell Copy</strong>
+                <span>Nested list badges · clipboard copy</span>
+              </figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <button type="button" class="gallery-trigger" aria-label="Zoom Nested JSON Drill-Down screenshot">
+                <img
+                  src="assets/screenshots/03-nested-json-drilldown.png"
+                  alt="Nested JSON drill-down showing breadcrumb path Root > services"
+                />
+              </button>
+              <figcaption>
+                <strong>Nested JSON Drill-Down</strong>
+                <span>Breadcrumb path · lossless cell sync</span>
+              </figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <button type="button" class="gallery-trigger" aria-label="Zoom Settings Dialog screenshot">
+                <img
+                  src="assets/screenshots/04-settings-dark.png"
+                  alt="Notawa Settings dialog with Hot Exit, Word Wrap, Theme picker, and shortcuts"
+                />
+              </button>
+              <figcaption>
+                <strong>Settings &amp; Keyboard Shortcuts</strong>
+                <span>Hot Exit · Word wrap · Theme switch</span>
+              </figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <button type="button" class="gallery-trigger" aria-label="Zoom CSV Table Light Mode screenshot">
+                <img
+                  src="assets/screenshots/05-csv-table-light-mode.png"
+                  alt="CSV Table View rendered in Light theme with sorting and filtering"
+                />
+              </button>
+              <figcaption>
+                <strong>CSV Table View (Light Mode)</strong>
+                <span>Sortable columns · row filtering</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture & Build -->
+      <section id="architecture" class="section">
+        <div class="container">
+          <div class="section-head">
+            <h2>4.37 MB compiled binary. Build or download in seconds.</h2>
+            <p class="section-intro">
+              Grab the Windows installer directly from GitHub Releases or compile locally with
+              <code>pnpm</code> and Cargo—backed by LTO optimization and 6/6 Rust unit tests.
+            </p>
+          </div>
+
+          <div class="build-split">
+            <div class="terminal-box">
+              <div class="terminal-head">
+                <span>pnpm + Tauri v2 CLI</span>
+                <button type="button" class="copy-btn" data-copy-target="build-commands">
+                  Copy commands
+                </button>
+              </div>
+              <pre id="build-commands" class="code-block"><code># Install dependencies
+pnpm install
+
+# Launch desktop app in dev mode
+pnpm tauri dev
+
+# Run Rust parser &amp; file-I/O unit tests
+cargo test --manifest-path src-tauri/Cargo.toml
+
+# Build standalone release binary
+pnpm tauri build --no-bundle
+
+# Build NSIS setup installer (.exe)
+pnpm tauri build --bundles nsis</code></pre>
+            </div>
+
+            <table class="metrics-table" aria-label="Technical specifications">
+              <tbody>
+                <tr>
+                  <th scope="row">Desktop Shell</th>
+                  <td>Tauri v2 (OS native WebView2 / WKWebView / WebKitGTK)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Backend Runtime</th>
+                  <td>Rust (<code>tokio</code> blocking pool, <code>csv</code>, <code>serde_json</code>)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Frontend Stack</th>
+                  <td>React 19, TypeScript, Tailwind CSS v4, shadcn/ui</td>
+                </tr>
+                <tr>
+                  <th scope="row">Release Binary Size</th>
+                  <td>4.37 MB (<code>notawa.exe</code>, LTO + <code>opt-level="s"</code>)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Max File Guard</th>
+                  <td>50 MB UTF-8 text with 8 KB null-byte binary probe</td>
+                </tr>
+                <tr>
+                  <th scope="row">License</th>
+                  <td>MIT Open Source License</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Engineering Principles & Agency Section -->
+      <section id="about" class="section">
+        <div class="container">
+          <div class="section-head">
+            <h2>Built in the open, engineered to be trusted with your files.</h2>
+            <p class="section-intro">
+              Who built Notawa, how it handles your files under the hood, and why you can rely on it
+              for daily engineering workflows.
+            </p>
+          </div>
+
+          <div class="principles-grid">
+            <article class="principle-block">
+              <h3>Built for real developer friction</h3>
+              <p>
+                Heavy Electron editors waste hundreds of megabytes of RAM just to inspect a CSV
+                export, while basic system notepads choke on nested JSON and lose scratchpads on
+                reboot. Notawa was built directly around those workflows: instant startup, atomic
+                Hot Exit recovery, and drillable JSON tables where nested lists remain readable.
+              </p>
+            </article>
+
+            <article class="principle-block">
+              <h3>Systems-grade Rust + modern UI</h3>
+              <p>
+                Designed and engineered by <strong>Rutava Solutions</strong>. File I/O, binary
+                detection, CSV/JSON validation, and atomic draft snapshotting run on Rust blocking
+                threads, while the interface pairs CodeMirror 6 and virtualized TanStack Table with
+                high-contrast dark typography.
+              </p>
+            </article>
+
+            <article class="principle-block">
+              <h3>Open, auditable source code</h3>
+              <p>
+                Every module—from <code>file_ops.rs</code> and <code>parser.rs</code> to
+                <code>session.rs</code> and React components—is open-source under the MIT License
+                with automated Rust unit tests (<code>cargo test</code>) and TypeScript strict
+                checks (<code>tsc</code>).
+              </p>
+            </article>
+
+            <article class="principle-block">
+              <h3>Local-first &amp; zero telemetry</h3>
+              <p>
+                Notawa runs 100% locally on your machine. It makes zero background network requests,
+                collects no analytics, never overwrites original disk files during auto-caching, and
+                provides direct contact details and engineering support below.
+              </p>
+            </article>
+          </div>
+
+          <div id="agency" class="agency-panel">
+            <a href="https://rutava.solutions" class="agency-logo-wrap" rel="noopener noreferrer">
+              <img
+                src="assets/rutava-solutions-logo.png"
+                alt="Rutava Solutions official logo on white background"
+                width="190"
+                height="54"
+              />
+            </a>
+
+            <div class="agency-copy">
+              <h3>Rutava Solutions</h3>
+              <p class="agency-tagline">Hire Me to Solve your Problems</p>
+              <div class="agency-meta">
+                <span><strong>Contact:</strong> <a href="tel:+918018801808">+918018801808</a></span>
+                <span><strong>Email:</strong> <a href="mailto:info@rutava.solutions">info@rutava.solutions</a></span>
+                <span><strong>Web:</strong> <a href="https://rutava.solutions" rel="noopener noreferrer">rutava.solutions</a></span>
+              </div>
+            </div>
+
+            <div class="agency-actions">
+              <a href="mailto:info@rutava.solutions" class="btn btn-primary">Email Rutava Solutions</a>
+              <a href="tel:+918018801808" class="btn">Call +918018801808</a>
+            </div>
+          </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Frequently Asked Questions -->
+      <section id="faq" class="section">
+        <div class="container">
+          <div class="section-head">
+            <h2>Frequently asked questions.</h2>
+            <p class="section-intro">
+              Straight answers to everyday questions—from replacing Notepad to what happens if your
+              laptop dies mid-edit.
+            </p>
+          </div>
+
+          <div class="qa-list" aria-label="Frequently asked questions">
+            <details class="qa-item">
+              <summary>Can Notawa replace Windows Notepad or Sublime Text for daily notes?</summary>
+              <p>
+                Yes. Notawa opens immediately with ready-to-type untitled tabs, line numbers,
+                multi-cursor editing, find and replace, and Hot Exit session recovery—making it a
+                direct upgrade over basic system notepads without the weight of a full IDE.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>What happens if I close Notawa without saving, or my battery dies overnight?</summary>
+              <p>
+                Everything comes right back. Notawa silently caches unsaved edits and untitled
+                drafts inside your OS app-data <code>recovery/drafts/</code> folder using atomic
+                writes. When you relaunch—even after a crash or forced reboot—your open tabs,
+                edits, and active view modes are restored automatically.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Does Hot Exit overwrite my original file on disk before I press Save?</summary>
+              <p>
+                No. Unsaved edits live strictly in the separate recovery cache. The original file on
+                disk stays untouched until you explicitly press <code>Ctrl+S</code> (Save) or
+                <code>Ctrl+Shift+S</code> (Save as).
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Can I bring back the "Do you want to save?" popup when closing a tab?</summary>
+              <p>
+                Yes. Frictionless close is enabled by default so you never hit nagging dialogs,
+                but you can toggle <strong>Confirm before closing unsaved files</strong> on in
+                Settings (<code>Ctrl+,</code>) anytime.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>What if I delete or rename a file on disk while it is still open in Notawa?</summary>
+              <p>
+                If you had unsaved edits in Hot Exit recovery, Notawa still restores your draft on
+                relaunch, flags the tab as <em>Missing on disk</em>, notifies you with a toast, and
+                lets you save it to a new location.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Why is the Notawa executable only ~4.4 MB when other editors are 100+ MB?</summary>
+              <p>
+                Notawa uses Tauri v2 and the OS native WebView instead of bundling an entire
+                Chromium browser and Node runtime inside every download, paired with an LTO-optimized,
+                stripped Rust binary.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Can I open a huge 40 MB or 50 MB CSV or JSON file without lagging?</summary>
+              <p>
+                Yes. File I/O and CSV/JSON parsing run off the UI thread in Rust background
+                workers, and Table View uses row virtualization (<code>@tanstack/react-virtual</code>)
+                so only visible rows are rendered in the DOM. Files above 50 MB are safely rejected
+                with a clear message instead of crashing your RAM.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>How does Notawa handle deeply nested JSON lists in Table View?</summary>
+              <p>
+                Instead of cramming nested arrays or objects into unreadable truncated strings,
+                Notawa renders compact item counts and preview chips. Clicking any nested badge
+                drills into that array or object with a breadcrumb bar (<code>Root &gt; ...</code>)
+                so you can inspect and edit any depth cleanly.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Can I copy a single cell or nested JSON block without copying the whole file?</summary>
+              <p>
+                Yes. Every cell in CSV and JSON Table View includes a 1-click copy icon button.
+                Primitive cells copy their exact value, and nested JSON object or array cells copy
+                cleanly formatted pretty JSON to your clipboard.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>If I edit a cell in Table View, does Text View stay in sync?</summary>
+              <p>
+                Yes. Double-click any editable cell in CSV or JSON Table View (or add a row) and
+                Notawa serializes the change back to the underlying document in Rust—preserving key
+                order and updating Text View and Hot Exit immediately.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>What happens if my JSON has a missing comma or my CSV has uneven columns?</summary>
+              <p>
+                Notawa validates syntax when switching to Table View or saving, displays the exact
+                error message with line and column numbers, and gives you a 1-click button to jump
+                straight to that line in Text View.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Does Markdown preview stay synced while I scroll and edit?</summary>
+              <p>
+                Yes. Markdown files support Raw text, Formatted preview, and Side-by-Side Split
+                View with two-way synchronized scrolling, plus GitHub-Flavored Markdown tables, task
+                lists, blockquotes, and fenced code blocks.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Does Notawa support multi-cursor editing, find and replace, and drag-and-drop?</summary>
+              <p>
+                Yes. Use <code>Alt+Click</code> or <code>Ctrl+D</code> for multi-cursor editing,
+                <code>Ctrl+F</code> / <code>Ctrl+H</code> for find and replace, and drag one or
+                more files directly from your file manager onto the Notawa window to open them.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>What happens if I accidentally drop an image or binary file into Notawa?</summary>
+              <p>
+                Notawa probes the first 8 KB for binary null bytes and validates UTF-8 encoding.
+                Instead of freezing or showing garbled symbols, it safely blocks binary files and
+                shows a clear toast explaining why.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Does Notawa work completely offline, and does it collect telemetry?</summary>
+              <p>
+                It works 100% offline and collects zero telemetry, analytics, or crash reports. Every
+                file read, parse, and draft recovery write stays strictly on your computer.
+              </p>
+            </details>
+
+            <details class="qa-item">
+              <summary>Is Notawa free for commercial use, and can I customize or build upon it?</summary>
+              <p>
+                Yes. Notawa is free and open-source under the MIT License—you can use it for
+                personal or commercial work, fork it, or contact <strong>Rutava Solutions</strong>
+                (<code>info@rutava.solutions</code> / <code>+918018801808</code>) if you need
+                custom desktop engineering or support.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Notawa v0.1.0 · 4.37 MB · MIT License · Built by Rutava Solutions</span>
+        <div class="footer-links">
+          <a href="https://github.com/Rutava-Solutions/notawa/releases/download/Beta/Notawa_0.1.0_x64_en-US.msi">Download</a>
+          <a href="https://github.com/Rutava-Solutions/notawa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#gallery">Screenshots</a>
+          <a href="#architecture">Specs</a>
+          <a href="#faq">FAQ</a>
+          <a href="mailto:info@rutava.solutions">info@rutava.solutions</a>
+        </div>
+      </div>
+    </footer>
+
+    <dialog id="screenshot-lightbox" class="lightbox" aria-labelledby="lightbox-title">
+      <div class="lightbox-bar">
+        <span id="lightbox-title">Screenshot</span>
+        <button type="button" id="lightbox-close" class="btn" aria-label="Close preview">
+          Close
+        </button>
+      </div>
+      <img
+        id="lightbox-img"
+        src="assets/screenshots/01-markdown-split-dark.png"
+        alt="Notawa screenshot preview"
+      />
+    </dialog>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

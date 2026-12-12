@@ -42,7 +42,7 @@ interface ToolbarProps {
 }
 
 const THEME_LABEL: Record<ThemePreference, string> = {
-  dark: "Pitch Black",
+  dark: "Dark",
   light: "Light",
   system: "System",
 };
