@@ -125,6 +125,36 @@ pnpm tauri build
 
 ---
 
+## Built by Rutava Solutions
+
+<div align="center">
+  <a href="https://rutava.solutions">
+    <img src="src/assets/rutava-solutions-logo.png" alt="Rutava Solutions Logo" width="240" />
+  </a>
+  <h3>Rutava Solutions</h3>
+  <p><strong>Hire Me to Solve your Problems</strong></p>
+  <p>
+    <a href="tel:+918018801808">
+      <img src="https://img.shields.io/badge/Contact-%2B918018801808-18181b?style=flat-square&logo=whatsapp&logoColor=white" alt="Contact +918018801808" />
+    </a>
+    <a href="mailto:info@rutava.solutions">
+      <img src="https://img.shields.io/badge/Email-info%40rutava.solutions-e2b86b?style=flat-square&logo=gmail&logoColor=black" alt="Email info@rutava.solutions" />
+    </a>
+    <a href="https://rutava.solutions">
+      <img src="https://img.shields.io/badge/Website-rutava.solutions-ff6b1a?style=flat-square" alt="Website rutava.solutions" />
+    </a>
+  </p>
+</div>
+
+| Agency | Details |
+| :--- | :--- |
+| **Name** | Rutava Solutions |
+| **Contact** | [+918018801808](tel:+918018801808) |
+| **Email** | [info@rutava.solutions](mailto:info@rutava.solutions) |
+| **Website** | [rutava.solutions](https://rutava.solutions) |
+
+---
+
 ## License
 
 Licensed under the [MIT License](LICENSE).
