@@ -21,8 +21,10 @@ import {
   Copy,
   FileCode2,
   List,
+  Pencil,
   Plus,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,8 +45,14 @@ interface DataTableViewProps {
   isParsing: boolean;
   jsonPath: JsonPathStep[];
   onChangeJsonPath: (nextPath: JsonPathStep[]) => void;
+  onSelectSheet?: (index: number) => void;
+  onAddSheet?: () => void;
   onCellCommit: (rowIndex: number, colIndex: number, nextValue: string) => void;
+  onHeaderCommit?: (colIndex: number, nextHeader: string) => void;
   onAddRow: () => void;
+  onAddColumn?: () => void;
+  onDeleteRow?: (rowIndex: number) => void;
+  onCreateStarterTable?: () => void;
   onJumpToTextError: (line?: number | null, col?: number | null) => void;
 }
 
@@ -204,16 +212,25 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
   isParsing,
   jsonPath,
   onChangeJsonPath,
+  onSelectSheet,
+  onAddSheet,
   onCellCommit,
+  onHeaderCommit,
   onAddRow,
+  onAddColumn,
+  onDeleteRow,
+  onCreateStarterTable,
   onJumpToTextError,
 }) => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [draftCellValue, setDraftCellValue] = useState("");
+  const [editingHeader, setEditingHeader] = useState<number | null>(null);
+  const [draftHeaderValue, setDraftHeaderValue] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const skipBlurRef = useRef(false);
 
   const handleCopyCell = async (
     e: React.MouseEvent,
@@ -258,13 +275,85 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
     const indexCol: ColumnDef<RowRecord> = {
       id: "__row_number",
       header: () => <span className="text-[11px] font-mono text-muted-foreground">#</span>,
-      cell: ({ row }) => (
-        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-          {row.original.__rowIndex + 1}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const origIdx = row.original.__rowIndex;
+        return (
+          <div className="group/rowidx flex items-center justify-between gap-1">
+            <span className="font-mono text-[11px] tabular-nums text-muted-foreground group-hover/rowidx:hidden">
+              {origIdx + 1}
+            </span>
+            {onDeleteRow && (fileType === "csv" || fileType === "excel") ? (
+              <button
+                type="button"
+                aria-label={`Delete row ${origIdx + 1}`}
+                title="Delete row"
+                onClick={() => onDeleteRow(origIdx)}
+                className="hidden group-hover/rowidx:inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            ) : (
+              <span className="hidden group-hover/rowidx:inline font-mono text-[11px] tabular-nums text-muted-foreground">
+                {origIdx + 1}
+              </span>
+            )}
+          </div>
+        );
+      },
       enableSorting: false,
       size: 56,
+    };
+
+    const isEditableCell = (colIdx: number, cellType: string | null) => {
+      if (cellType === "array" || cellType === "object") return false;
+      if (
+        fileType === "json" &&
+        tableData.jsonKind === "array_of_primitives" &&
+        colIdx === 0
+      ) {
+        return false;
+      }
+      if (fileType === "json" && tableData.jsonKind === "object" && colIdx === 0) {
+        return false;
+      }
+      return true;
+    };
+
+    const moveToAdjacentEditable = (
+      fromRow: number,
+      fromCol: number,
+      deltaRow: number,
+      deltaCol: number
+    ) => {
+      const numRows = tableData.rows.length;
+      const numCols = tableData.headers.length;
+      let r = fromRow + deltaRow;
+      let c = fromCol + deltaCol;
+      if (deltaCol !== 0) {
+        if (c >= numCols) {
+          c = 0;
+          r += 1;
+        } else if (c < 0) {
+          c = numCols - 1;
+          r -= 1;
+        }
+      }
+      if (r < 0 || r >= numRows || c < 0 || c >= numCols) {
+        setEditingCell(null);
+        return;
+      }
+      const nextVal = tableData.rows[r]?.[c] ?? "";
+      const nextType = tableData.cellTypes?.[r]?.[c] ?? null;
+      if (!isEditableCell(c, nextType)) {
+        if (deltaCol !== 0) {
+          moveToAdjacentEditable(r, c, 0, deltaCol);
+          return;
+        }
+        setEditingCell(null);
+        return;
+      }
+      setEditingCell({ row: r, col: c });
+      setDraftCellValue(nextVal);
     };
 
     const dataCols: ColumnDef<RowRecord>[] = tableData.headers.map((header, colIdx) => ({
@@ -279,34 +368,48 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
           editingCell?.row === originalRowIdx && editingCell?.col === colIdx;
         const isCopied = copiedKey === `${originalRowIdx}:${colIdx}`;
         const isNested = cellType === "array" || cellType === "object";
-        const isReadOnlyIndex =
-          fileType === "json" &&
-          tableData.jsonKind === "array_of_primitives" &&
-          colIdx === 0;
-        const isReadOnlyObjectKey =
-          fileType === "json" && tableData.jsonKind === "object" && colIdx === 0;
+        const editable = isEditableCell(colIdx, cellType);
 
         if (isEditing) {
           return (
             <input
               autoFocus
+              aria-label={`Edit ${header || `Column ${colIdx + 1}`} row ${originalRowIdx + 1}`}
               value={draftCellValue}
+              onFocus={() => {
+                skipBlurRef.current = false;
+              }}
               onChange={(e) => setDraftCellValue(e.target.value)}
-              onBlur={() => {
+              onBlur={(e) => {
+                if (skipBlurRef.current) {
+                  skipBlurRef.current = false;
+                  return;
+                }
+                const nextVal = e.currentTarget.value;
                 setEditingCell(null);
-                if (draftCellValue !== val) {
-                  onCellCommit(originalRowIdx, colIdx, draftCellValue);
+                if (nextVal !== val) {
+                  onCellCommit(originalRowIdx, colIdx, nextVal);
                 }
               }}
               onKeyDown={(e) => {
+                const nextVal = e.currentTarget.value;
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  setEditingCell(null);
-                  if (draftCellValue !== val) {
-                    onCellCommit(originalRowIdx, colIdx, draftCellValue);
+                  skipBlurRef.current = true;
+                  if (nextVal !== val) {
+                    onCellCommit(originalRowIdx, colIdx, nextVal);
                   }
+                  moveToAdjacentEditable(originalRowIdx, colIdx, 1, 0);
+                } else if (e.key === "Tab") {
+                  e.preventDefault();
+                  skipBlurRef.current = true;
+                  if (nextVal !== val) {
+                    onCellCommit(originalRowIdx, colIdx, nextVal);
+                  }
+                  moveToAdjacentEditable(originalRowIdx, colIdx, 0, e.shiftKey ? -1 : 1);
                 } else if (e.key === "Escape") {
                   e.preventDefault();
+                  skipBlurRef.current = true;
                   setEditingCell(null);
                 }
               }}
@@ -316,13 +419,17 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
         }
 
         const startEdit = () => {
-          if (isReadOnlyIndex || isReadOnlyObjectKey) return;
+          if (!editable) return;
+          skipBlurRef.current = false;
           setEditingCell({ row: originalRowIdx, col: colIdx });
           setDraftCellValue(val);
         };
 
         return (
-          <div className="group/cell flex min-w-0 max-w-[420px] items-center justify-between gap-1.5">
+          <div
+            onClick={editable ? startEdit : undefined}
+            className="group/cell flex min-w-0 max-w-[420px] items-center justify-between gap-1.5"
+          >
             {isNested ? (
               <NestedCellSummary
                 raw={val}
@@ -341,15 +448,18 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
               />
             ) : (
               <div
-                onDoubleClick={startEdit}
                 title={
-                  isReadOnlyIndex || isReadOnlyObjectKey
+                  !editable
                     ? val
                     : val
-                      ? `${val}\n(Double-click to edit)`
-                      : "Double-click to edit cell"
+                      ? `${val}\n(Click to edit)`
+                      : "Click to edit cell"
                 }
-                className="min-h-[20px] min-w-0 flex-1 truncate font-mono text-xs tabular-nums cursor-text"
+                className={
+                  editable
+                    ? "min-h-[22px] min-w-0 flex-1 truncate rounded px-1 py-0.5 font-mono text-xs tabular-nums transition-colors hover:bg-secondary/70 cursor-text"
+                    : "min-h-[22px] min-w-0 flex-1 truncate px-1 py-0.5 font-mono text-xs tabular-nums"
+                }
               >
                 {val === "" ? (
                   <span className="text-muted-foreground/40 italic">empty</span>
@@ -379,7 +489,16 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
     }));
 
     return [indexCol, ...dataCols];
-  }, [tableData, editingCell, draftCellValue, copiedKey, fileType, jsonPath, onCellCommit]);
+  }, [
+    tableData,
+    editingCell,
+    draftCellValue,
+    copiedKey,
+    fileType,
+    jsonPath,
+    onCellCommit,
+    onDeleteRow,
+  ]);
 
   const table = useReactTable({
     data: records,
@@ -459,9 +578,9 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
         <p className="text-xs text-muted-foreground">
           {jsonPath.length > 0
             ? "This nested JSON list or object is empty."
-            : `No tabular records found in this ${fileType.toUpperCase()} document.`}
+            : `No tabular records found in this ${fileType.toUpperCase()} document yet.`}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {jsonPath.length > 0 && (
             <Button
               size="sm"
@@ -470,6 +589,12 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
+            </Button>
+          )}
+          {(fileType === "csv" || fileType === "excel") && onCreateStarterTable && (
+            <Button size="sm" onClick={onCreateStarterTable}>
+              <Plus className="h-3.5 w-3.5" />
+              Create editable table
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => onJumpToTextError(1, 1)}>
@@ -490,12 +615,54 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
 
   const canAddRow =
     fileType === "csv" ||
+    fileType === "excel" ||
     tableData.jsonKind === "array_of_objects" ||
     tableData.jsonKind === "array_of_arrays" ||
     tableData.jsonKind === "array_of_primitives";
 
   return (
     <div className="flex h-full flex-col bg-background">
+      {/* Excel Multi-Sheet Tabs */}
+      {fileType === "excel" && tableData.sheetNames && tableData.sheetNames.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Excel worksheets"
+          className="flex items-center gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2.5 py-1 select-none"
+        >
+          {tableData.sheetNames.map((sheetName, idx) => {
+            const active = idx === (tableData.activeSheetIndex ?? 0);
+            return (
+              <button
+                key={`${sheetName}-${idx}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectSheet?.(idx)}
+                className={
+                  active
+                    ? "rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground"
+                    : "rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer"
+                }
+              >
+                {sheetName}
+              </button>
+            );
+          })}
+          {onAddSheet && (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={onAddSheet}
+              aria-label="Add worksheet"
+              className="ml-1"
+            >
+              <Plus className="h-3 w-3" />
+              Sheet
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Nested JSON Breadcrumb Navigation */}
       {fileType === "json" && jsonPath.length > 0 && (
         <nav
@@ -577,11 +744,17 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
           <span className="text-border">•</span>
           <span>{tableData.headers.length} columns</span>
           <span className="hidden md:inline text-border">•</span>
-          <span className="hidden md:inline">Double-click to edit</span>
-          {canAddRow && (
-            <Button size="xs" variant="outline" onClick={onAddRow} className="ml-1">
+          <span className="hidden md:inline">Click cell to edit</span>
+          {onAddColumn && (fileType === "csv" || fileType === "excel") && (
+            <Button size="xs" variant="outline" onClick={onAddColumn} className="ml-1">
               <Plus className="h-3 w-3" />
-              Add row
+              Col
+            </Button>
+          )}
+          {canAddRow && (
+            <Button size="xs" variant="outline" onClick={onAddRow}>
+              <Plus className="h-3 w-3" />
+              Row
             </Button>
           )}
         </div>
@@ -596,31 +769,95 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sorted = header.column.getIsSorted();
+                  const dataColIdx = header.id.startsWith("col_")
+                    ? Number(header.id.slice(4))
+                    : -1;
+                  const canEditHeader =
+                    dataColIdx >= 0 &&
+                    Boolean(onHeaderCommit) &&
+                    (fileType === "csv" || fileType === "excel");
+                  const isEditingThisHeader = editingHeader === dataColIdx;
+                  const rawHeaderLabel =
+                    dataColIdx >= 0 ? tableData.headers[dataColIdx] ?? "" : "";
+
                   return (
                     <TableHead
                       key={header.id}
                       style={
-                        header.id === "__row_number" ? { width: 56, minWidth: 56 } : { minWidth: 140 }
+                        header.id === "__row_number" ? { width: 56, minWidth: 56 } : { minWidth: 150 }
                       }
                       className="whitespace-nowrap"
                     >
-                      {canSort ? (
-                        <button
-                          type="button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          className="flex w-full items-center justify-between gap-1.5 text-left font-medium text-foreground/90 hover:text-foreground cursor-pointer"
-                        >
-                          <span className="truncate">
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                          </span>
-                          {sorted === "asc" ? (
-                            <ArrowUp className="h-3 w-3 shrink-0 text-primary" />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown className="h-3 w-3 shrink-0 text-primary" />
-                          ) : (
-                            <ArrowUpDown className="h-3 w-3 shrink-0 opacity-35" />
+                      {isEditingThisHeader ? (
+                        <input
+                          autoFocus
+                          aria-label={`Edit column header ${rawHeaderLabel || dataColIdx + 1}`}
+                          value={draftHeaderValue}
+                          onChange={(e) => setDraftHeaderValue(e.target.value)}
+                          onBlur={() => {
+                            setEditingHeader(null);
+                            if (draftHeaderValue !== rawHeaderLabel) {
+                              onHeaderCommit?.(dataColIdx, draftHeaderValue);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              setEditingHeader(null);
+                              if (draftHeaderValue !== rawHeaderLabel) {
+                                onHeaderCommit?.(dataColIdx, draftHeaderValue);
+                              }
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingHeader(null);
+                            }
+                          }}
+                          className="h-6 w-full rounded border border-primary bg-background px-1.5 font-mono text-xs text-foreground outline-none"
+                        />
+                      ) : canSort ? (
+                        <div className="group/hdr flex items-center justify-between gap-1">
+                          <button
+                            type="button"
+                            onDoubleClick={() => {
+                              if (!canEditHeader) return;
+                              setEditingHeader(dataColIdx);
+                              setDraftHeaderValue(rawHeaderLabel);
+                            }}
+                            onClick={header.column.getToggleSortingHandler()}
+                            title={
+                              canEditHeader
+                                ? "Click to sort • Double-click to rename column"
+                                : "Click to sort"
+                            }
+                            className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-foreground/90 hover:text-foreground cursor-pointer"
+                          >
+                            <span className="truncate">
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                            </span>
+                            {sorted === "asc" ? (
+                              <ArrowUp className="h-3 w-3 shrink-0 text-primary" />
+                            ) : sorted === "desc" ? (
+                              <ArrowDown className="h-3 w-3 shrink-0 text-primary" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 shrink-0 opacity-35" />
+                            )}
+                          </button>
+                          {canEditHeader && (
+                            <button
+                              type="button"
+                              aria-label={`Rename column ${rawHeaderLabel || dataColIdx + 1}`}
+                              title="Rename column"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingHeader(dataColIdx);
+                                setDraftHeaderValue(rawHeaderLabel);
+                              }}
+                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded opacity-0 group-hover/hdr:opacity-80 hover:opacity-100 hover:bg-accent text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                              <Pencil className="h-2.5 w-2.5" />
+                            </button>
                           )}
-                        </button>
+                        </div>
                       ) : (
                         flexRender(header.column.columnDef.header, header.getContext())
                       )}

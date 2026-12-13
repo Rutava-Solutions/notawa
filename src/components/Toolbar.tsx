@@ -1,147 +1,132 @@
 import React from "react";
 import {
   Braces,
+  ChevronRight,
   Columns2,
   Eye,
   FileCode2,
-  FilePlus2,
-  FolderOpen,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
   Minimize2,
-  Moon,
+  PanelLeftOpen,
   Save,
   SaveAll,
   Search,
   Settings,
-  Sun,
   Table2,
   WrapText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import notawaLogo from "@/assets/notawa-logo.png";
 import { cn } from "@/lib/utils";
-import type { FileType, ThemePreference, ViewMode } from "@/types/editor";
+import type { FileType, ViewMode } from "@/types/editor";
 
 interface ToolbarProps {
+  activeTitle: string;
   fileType: FileType;
   viewMode: ViewMode;
   isDirty: boolean;
   wordWrap: boolean;
-  theme: ThemePreference;
-  isDarkResolved: boolean;
-  onNew: () => void;
-  onOpen: () => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onChangeViewMode: (mode: ViewMode) => void;
   onFormatJson: (pretty: boolean) => void;
   onFindReplace: () => void;
   onToggleWordWrap: () => void;
-  onCycleTheme: () => void;
   onOpenSettings: () => void;
 }
 
-const THEME_LABEL: Record<ThemePreference, string> = {
-  dark: "Dark",
-  light: "Light",
-  system: "System",
-};
+function DocBreadcrumbIcon({ fileType }: { fileType: FileType }) {
+  const cls = "h-3.5 w-3.5 shrink-0 text-primary";
+  switch (fileType) {
+    case "csv":
+    case "excel":
+      return <FileSpreadsheet className={cls} />;
+    case "json":
+      return <FileCode2 className={cls} />;
+    case "svg":
+      return <ImageIcon className={cls} />;
+    default:
+      return <FileText className={cls} />;
+  }
+}
 
 export const Toolbar: React.FC<ToolbarProps> = ({
+  activeTitle,
   fileType,
   viewMode,
   isDirty,
   wordWrap,
-  theme,
-  isDarkResolved,
-  onNew,
-  onOpen,
+  sidebarOpen,
+  onToggleSidebar,
   onSave,
   onSaveAs,
   onChangeViewMode,
   onFormatJson,
   onFindReplace,
   onToggleWordWrap,
-  onCycleTheme,
   onOpenSettings,
 }) => {
   return (
-    <header className="flex h-10 items-center justify-between gap-4 border-b border-border bg-[var(--chrome)] px-3 select-none">
-      {/* Leading: Brand mark + file actions */}
-      <div className="flex items-center gap-4 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
-          <img
-            src={notawaLogo}
-            alt="Notawa"
-            className="h-5 w-5 shrink-0 object-contain"
-            draggable={false}
-          />
-          <span className="hidden sm:inline text-xs font-semibold tracking-tight text-foreground">
-            Notawa
-          </span>
-        </div>
-
-        <div className="flex items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" onClick={onNew} aria-label="New file">
-                <FilePlus2 className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">New</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>New file (Ctrl+N)</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" onClick={onOpen} aria-label="Open file">
-                <FolderOpen className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Open</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Open file (Ctrl+O)</TooltipContent>
-          </Tooltip>
-
+    <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3 sm:px-4 select-none">
+      {/* Leading: Notion-style breadcrumb bar */}
+      <div className="flex items-center gap-2 min-w-0">
+        {!sidebarOpen && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                variant={isDirty ? "secondary" : "ghost"}
-                size="sm"
-                onClick={onSave}
-                aria-label="Save file"
+                variant="ghost"
+                size="icon"
+                onClick={onToggleSidebar}
+                aria-label="Expand left sidebar"
               >
-                <Save className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Save</span>
+                <PanelLeftOpen className="h-3.5 w-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Save (Ctrl+S)</TooltipContent>
+            <TooltipContent>Show open tabs sidebar (Ctrl+B)</TooltipContent>
           </Tooltip>
+        )}
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" onClick={onSaveAs} aria-label="Save file as">
-                <SaveAll className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Save as</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Save as (Ctrl+Shift+S)</TooltipContent>
-          </Tooltip>
-        </div>
+        <nav
+          aria-label="Document breadcrumb"
+          className="flex items-center gap-1.5 min-w-0 text-xs"
+        >
+          <span className="hidden md:inline text-muted-foreground">Workspace</span>
+          <ChevronRight className="hidden md:inline h-3 w-3 shrink-0 text-muted-foreground/60" />
+          <div className="flex items-center gap-1.5 min-w-0 rounded-md px-1.5 py-0.5 hover:bg-secondary/50 transition-colors">
+            <DocBreadcrumbIcon fileType={fileType} />
+            <span className="truncate font-medium text-foreground max-w-[32vw] sm:max-w-[260px]">
+              {activeTitle}
+            </span>
+          </div>
+          {isDirty ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10.5px] font-medium text-primary shrink-0">
+              Edited
+            </span>
+          ) : (
+            <span className="hidden sm:inline text-[11px] text-muted-foreground/70 shrink-0">
+              Saved
+            </span>
+          )}
+        </nav>
       </div>
 
-      {/* Center: Context-aware view mode & format controls */}
-      <div className="flex items-center gap-3">
-        {fileType === "markdown" && (
+      {/* Trailing: View modes + Save & Editor utilities */}
+      <div className="flex items-center gap-2 shrink-0">
+        {(fileType === "markdown" || fileType === "docx" || fileType === "svg") && (
           <div
             role="group"
-            aria-label="Markdown view mode"
+            aria-label="Document view mode"
             className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
           >
             <ViewSegment
               active={viewMode === "text"}
               onClick={() => onChangeViewMode("text")}
               icon={<FileCode2 className="h-3.5 w-3.5" />}
-              label="Raw text"
+              label={fileType === "svg" ? "XML code" : "Raw text"}
             />
             <ViewSegment
               active={viewMode === "split"}
@@ -153,13 +138,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               active={viewMode === "preview"}
               onClick={() => onChangeViewMode("preview")}
               icon={<Eye className="h-3.5 w-3.5" />}
-              label="Preview"
+              label={fileType === "svg" ? "Viewer" : "Preview"}
             />
           </div>
         )}
 
-        {(fileType === "csv" || fileType === "json") && (
-          <div className="flex items-center gap-2.5">
+        {(fileType === "csv" || fileType === "json" || fileType === "excel") && (
+          <div className="flex items-center gap-2">
             <div
               role="group"
               aria-label="Structured data view mode"
@@ -169,7 +154,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 active={viewMode === "text"}
                 onClick={() => onChangeViewMode("text")}
                 icon={<FileCode2 className="h-3.5 w-3.5" />}
-                label="Text view"
+                label={fileType === "excel" ? "Workbook JSON" : "Text view"}
               />
               <ViewSegment
                 active={viewMode === "table"}
@@ -180,7 +165,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             </div>
 
             {fileType === "json" && viewMode === "text" && (
-              <div className="flex items-center gap-1">
+              <div className="hidden sm:flex items-center gap-1">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button variant="outline" size="xs" onClick={() => onFormatJson(true)}>
@@ -203,71 +188,80 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             )}
           </div>
         )}
-      </div>
 
-      {/* Trailing: Editor utilities, theme, settings */}
-      <div className="flex items-center gap-3">
-        {viewMode !== "preview" && viewMode !== "table" && (
-          <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-0.5 border-l border-border pl-2">
+          {viewMode !== "preview" && viewMode !== "table" && (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onFindReplace}
+                    aria-label="Find and replace"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Find and replace (Ctrl+F / Ctrl+H)</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={wordWrap ? "secondary" : "ghost"}
+                    size="icon"
+                    onClick={onToggleWordWrap}
+                    aria-label="Toggle word wrap"
+                    aria-pressed={wordWrap}
+                  >
+                    <WrapText className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Word wrap: {wordWrap ? "On" : "Off"}</TooltipContent>
+              </Tooltip>
+            </>
+          )}
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant={isDirty ? "secondary" : "ghost"}
+                size="sm"
+                onClick={onSave}
+                aria-label="Save file"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Save</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Save (Ctrl+S)</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" onClick={onSaveAs} aria-label="Save file as">
+                <SaveAll className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Save as (Ctrl+Shift+S)</TooltipContent>
+          </Tooltip>
+
+          {!sidebarOpen && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={onFindReplace}
-                  aria-label="Find and replace"
+                  onClick={onOpenSettings}
+                  aria-label="Open settings"
                 >
-                  <Search className="h-3.5 w-3.5" />
+                  <Settings className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Find and replace (Ctrl+F / Ctrl+H)</TooltipContent>
+              <TooltipContent>Settings (Ctrl+,)</TooltipContent>
             </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={wordWrap ? "secondary" : "ghost"}
-                  size="icon"
-                  onClick={onToggleWordWrap}
-                  aria-label="Toggle word wrap"
-                  aria-pressed={wordWrap}
-                >
-                  <WrapText className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Word wrap: {wordWrap ? "On" : "Off"}</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
-
-        <div className="flex items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onCycleTheme}
-                aria-label={`Theme: ${THEME_LABEL[theme]}`}
-              >
-                {isDarkResolved ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Theme: {THEME_LABEL[theme]}</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onOpenSettings}
-                aria-label="Open settings"
-              >
-                <Settings className="h-3.5 w-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Settings (Ctrl+,)</TooltipContent>
-          </Tooltip>
+          )}
         </div>
       </div>
     </header>
@@ -288,9 +282,7 @@ const ViewSegment: React.FC<ViewSegmentProps> = ({ active, onClick, icon, label 
     aria-pressed={active}
     className={cn(
       "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
-      active
-        ? "bg-secondary text-foreground"
-        : "text-muted-foreground hover:text-foreground"
+      active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
     )}
   >
     {icon}

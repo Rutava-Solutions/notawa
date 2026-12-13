@@ -12,6 +12,9 @@ const FILE_TYPE_LABELS: Record<FileType, string> = {
   markdown: "Markdown",
   csv: "CSV",
   json: "JSON",
+  svg: "SVG",
+  excel: "Excel",
+  docx: "Word (DOCX)",
 };
 
 export const StatusBar: React.FC<StatusBarProps> = ({ tab, onChangeFileType }) => {

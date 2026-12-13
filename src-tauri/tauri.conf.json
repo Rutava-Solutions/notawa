@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.notawa.editor",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -18,6 +18,8 @@
         "height": 800,
         "minWidth": 640,
         "minHeight": 420,
+        "decorations": false,
+        "shadow": true,
         "dragDropEnabled": true
       }
     ],
@@ -34,6 +36,23 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["txt", "log", "md", "markdown", "csv", "tsv", "json", "svg", "xlsx", "xls", "docx", "doc"],
+        "name": "Notawa Document",
+        "description": "Supported text, data, document, and vector file",
+        "role": "Editor"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "headerImage": "nsis/header.bmp",
+        "installerHooks": "nsis/hooks.nsh",
+        "installMode": "currentUser"
+      }
+    }
   }
 }

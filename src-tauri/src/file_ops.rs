@@ -1,3 +1,7 @@
+use crate::office::{
+    read_docx_to_markdown_sync, read_excel_to_json_sync, write_docx_from_markdown_sync,
+    write_excel_from_json_sync,
+};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -38,6 +42,9 @@ pub fn detect_file_type(path: &Path) -> String {
         "md" | "markdown" | "mdx" => "markdown".to_string(),
         "csv" | "tsv" => "csv".to_string(),
         "json" | "jsonl" | "geojson" => "json".to_string(),
+        "svg" => "svg".to_string(),
+        "xlsx" | "xls" | "xlsm" | "xlsb" | "ods" => "excel".to_string(),
+        "docx" | "doc" => "docx".to_string(),
         _ => "text".to_string(),
     }
 }
@@ -77,6 +84,37 @@ pub fn read_file_sync(path_str: &str) -> Result<FileReadPayload, String> {
         ));
     }
 
+    let file_type = detect_file_type(path);
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Untitled")
+        .to_string();
+
+    if file_type == "excel" {
+        let content = read_excel_to_json_sync(path_str)?;
+        return Ok(FileReadPayload {
+            path: path_str.to_string(),
+            name,
+            content,
+            size_bytes,
+            modified_ms: modified_time_ms(&meta),
+            file_type,
+        });
+    }
+
+    if file_type == "docx" {
+        let content = read_docx_to_markdown_sync(path_str)?;
+        return Ok(FileReadPayload {
+            path: path_str.to_string(),
+            name,
+            content,
+            size_bytes,
+            modified_ms: modified_time_ms(&meta),
+            file_type,
+        });
+    }
+
     let mut file = fs::File::open(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => format!("Permission denied opening: {}", path_str),
         _ => format!("Failed to open '{}': {}", path_str, e),
@@ -90,10 +128,8 @@ pub fn read_file_sync(path_str: &str) -> Result<FileReadPayload, String> {
     let probe_len = buffer.len().min(8192);
     if buffer[..probe_len].contains(&0) {
         return Err(format!(
-            "Unsupported binary file '{}'. Notawa supports text, Markdown, CSV, and JSON files.",
-            path.file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or(path_str)
+            "Unsupported binary file '{}'. Notawa supports text, Markdown, CSV, JSON, SVG, Excel, and Word files.",
+            name
         ));
     }
 
@@ -109,19 +145,13 @@ pub fn read_file_sync(path_str: &str) -> Result<FileReadPayload, String> {
         content.remove(0);
     }
 
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("Untitled")
-        .to_string();
-
     Ok(FileReadPayload {
         path: path_str.to_string(),
         name,
         content,
         size_bytes,
         modified_ms: modified_time_ms(&meta),
-        file_type: detect_file_type(path),
+        file_type,
     })
 }
 
@@ -134,10 +164,19 @@ pub fn write_file_sync(path_str: &str, content: &str) -> Result<FileWritePayload
         }
     }
 
-    fs::write(path, content.as_bytes()).map_err(|e| match e.kind() {
-        std::io::ErrorKind::PermissionDenied => format!("Permission denied writing: {}", path_str),
-        _ => format!("Failed to save '{}': {}", path_str, e),
-    })?;
+    let file_type = detect_file_type(path);
+    if file_type == "excel" {
+        write_excel_from_json_sync(path_str, content)?;
+    } else if file_type == "docx" {
+        write_docx_from_markdown_sync(path_str, content)?;
+    } else {
+        fs::write(path, content.as_bytes()).map_err(|e| match e.kind() {
+            std::io::ErrorKind::PermissionDenied => {
+                format!("Permission denied writing: {}", path_str)
+            }
+            _ => format!("Failed to save '{}': {}", path_str, e),
+        })?;
+    }
 
     let meta = fs::metadata(path).ok();
     let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(content.len() as u64);
@@ -153,7 +192,7 @@ pub fn write_file_sync(path_str: &str, content: &str) -> Result<FileWritePayload
         name,
         size_bytes,
         modified_ms,
-        file_type: detect_file_type(path),
+        file_type,
     })
 }
 
@@ -166,6 +205,9 @@ mod tests {
         assert_eq!(detect_file_type(Path::new("README.md")), "markdown");
         assert_eq!(detect_file_type(Path::new("data.CSV")), "csv");
         assert_eq!(detect_file_type(Path::new("config.json")), "json");
+        assert_eq!(detect_file_type(Path::new("icon.svg")), "svg");
+        assert_eq!(detect_file_type(Path::new("sheet.xlsx")), "excel");
+        assert_eq!(detect_file_type(Path::new("doc.docx")), "docx");
         assert_eq!(detect_file_type(Path::new("notes.log")), "text");
     }
 

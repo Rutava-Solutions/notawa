@@ -1,11 +1,14 @@
 mod file_ops;
+mod office;
 mod parser;
 mod session;
+mod win_integration;
 
 use file_ops::{is_tsv_path, read_file_sync, write_file_sync, FileReadPayload, FileWritePayload};
 use parser::{
-    format_json_sync, parse_csv_sync, parse_json_sync, serialize_csv_sync,
-    serialize_table_to_json_sync, JsonPathStep, TableDataResult,
+    add_excel_sheet_sync, format_json_sync, parse_csv_sync, parse_excel_sync, parse_json_sync,
+    serialize_csv_sync, serialize_excel_sheet_sync, serialize_table_to_json_sync, JsonPathStep,
+    TableDataResult,
 };
 use session::{
     delete_draft_sync, restore_session_sync, save_draft_sync, save_session_sync, PersistedSession,
@@ -13,6 +16,10 @@ use session::{
 };
 use std::path::Path;
 use tauri::AppHandle;
+use win_integration::{
+    get_integration_status, register_and_open_default_apps, set_context_menu,
+    WindowsIntegrationStatus,
+};
 
 #[tauri::command]
 async fn read_file_fast(path: String) -> Result<FileReadPayload, String> {
@@ -34,6 +41,7 @@ async fn parse_table_data(
     file_type: String,
     file_path: Option<String>,
     json_path: Option<Vec<JsonPathStep>>,
+    sheet_index: Option<usize>,
 ) -> Result<TableDataResult, String> {
     tauri::async_runtime::spawn_blocking(move || match file_type.as_str() {
         "csv" => {
@@ -44,6 +52,7 @@ async fn parse_table_data(
             parse_csv_sync(&content, is_tsv)
         }
         "json" => parse_json_sync(&content, &json_path.unwrap_or_default()),
+        "excel" => parse_excel_sync(&content, sheet_index),
         _ => TableDataResult {
             valid: false,
             error: Some(format!("Unsupported table file type: {}", file_type)),
@@ -55,6 +64,8 @@ async fn parse_table_data(
             total_rows: 0,
             json_kind: None,
             delimiter: None,
+            sheet_names: None,
+            active_sheet_index: None,
         },
     })
     .await
@@ -77,6 +88,7 @@ async fn serialize_table_data(
     file_path: Option<String>,
     original_json: Option<String>,
     json_path: Option<Vec<JsonPathStep>>,
+    sheet_index: Option<usize>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || match file_type.as_str() {
         "csv" => {
@@ -93,10 +105,23 @@ async fn serialize_table_data(
             rows,
             json_kind.unwrap_or_else(|| "array_of_objects".to_string()),
         ),
+        "excel" => serialize_excel_sheet_sync(
+            original_json.as_deref().unwrap_or(""),
+            sheet_index.unwrap_or(0),
+            headers,
+            rows,
+        ),
         _ => Err(format!("Cannot serialize table for '{}'", file_type)),
     })
     .await
     .map_err(|e| format!("Background table serializer failed: {}", e))?
+}
+
+#[tauri::command]
+async fn add_excel_sheet(content: String, sheet_name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || add_excel_sheet_sync(&content, sheet_name))
+        .await
+        .map_err(|e| format!("Excel sheet creation failed: {}", e))?
 }
 
 #[tauri::command]
@@ -135,6 +160,21 @@ fn get_launch_files() -> Vec<String> {
         .collect()
 }
 
+#[tauri::command]
+fn get_windows_integration_status() -> WindowsIntegrationStatus {
+    get_integration_status()
+}
+
+#[tauri::command]
+fn set_windows_context_menu(enabled: bool) -> Result<WindowsIntegrationStatus, String> {
+    set_context_menu(enabled)
+}
+
+#[tauri::command]
+fn register_windows_default_app() -> Result<WindowsIntegrationStatus, String> {
+    register_and_open_default_apps()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -146,11 +186,15 @@ pub fn run() {
             parse_table_data,
             format_json_text,
             serialize_table_data,
+            add_excel_sheet,
             save_draft,
             delete_draft,
             save_session,
             restore_session,
             get_launch_files,
+            get_windows_integration_status,
+            set_windows_context_menu,
+            register_windows_default_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Notawa");

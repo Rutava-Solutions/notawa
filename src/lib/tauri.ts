@@ -8,6 +8,7 @@ import type {
   PersistedSession,
   RestoredSession,
   TableDataResult,
+  WindowsIntegrationStatus,
 } from "@/types/editor";
 
 export function isTauriRuntime(): boolean {
@@ -25,11 +26,27 @@ export function detectFileTypeFromName(name: string): FileType {
   if (lower.endsWith(".json") || lower.endsWith(".jsonl") || lower.endsWith(".geojson")) {
     return "json";
   }
+  if (lower.endsWith(".svg")) {
+    return "svg";
+  }
+  if (
+    lower.endsWith(".xlsx") ||
+    lower.endsWith(".xls") ||
+    lower.endsWith(".xlsm") ||
+    lower.endsWith(".xlsb") ||
+    lower.endsWith(".ods")
+  ) {
+    return "excel";
+  }
+  if (lower.endsWith(".docx") || lower.endsWith(".doc")) {
+    return "docx";
+  }
   return "text";
 }
 
 export function defaultViewModeForType(fileType: FileType): "text" | "split" | "table" {
-  if (fileType === "markdown") return "split";
+  if (fileType === "markdown" || fileType === "svg" || fileType === "docx") return "split";
+  if (fileType === "excel") return "table";
   return "text";
 }
 
@@ -39,9 +56,28 @@ export async function openFilesDialog(): Promise<string[] | null> {
     multiple: true,
     filters: [
       {
-        name: "Supported Text Files",
-        extensions: ["txt", "md", "markdown", "csv", "tsv", "json", "log", "yaml", "yml", "xml"],
+        name: "All Supported Files",
+        extensions: [
+          "txt",
+          "log",
+          "md",
+          "markdown",
+          "csv",
+          "tsv",
+          "json",
+          "svg",
+          "xlsx",
+          "xls",
+          "ods",
+          "docx",
+          "doc",
+          "yaml",
+          "yml",
+          "xml",
+        ],
       },
+      { name: "Spreadsheets & Data", extensions: ["xlsx", "xls", "ods", "csv", "tsv", "json"] },
+      { name: "Documents & Vector", extensions: ["docx", "doc", "md", "txt", "svg"] },
       { name: "All Files", extensions: ["*"] },
     ],
   });
@@ -55,6 +91,9 @@ export async function saveFileDialog(defaultPath?: string | null): Promise<strin
     defaultPath: defaultPath ?? undefined,
     filters: [
       { name: "All Files", extensions: ["*"] },
+      { name: "Excel Workbook", extensions: ["xlsx"] },
+      { name: "Word Document", extensions: ["docx"] },
+      { name: "SVG Vector", extensions: ["svg"] },
       { name: "Markdown", extensions: ["md"] },
       { name: "CSV", extensions: ["csv"] },
       { name: "JSON", extensions: ["json"] },
@@ -76,16 +115,18 @@ export async function parseTableData(
   content: string,
   fileType: FileType,
   filePath: string | null,
-  jsonPath: JsonPathStep[] = []
+  jsonPath: JsonPathStep[] = [],
+  sheetIndex = 0
 ): Promise<TableDataResult> {
   if (!isTauriRuntime()) {
-    return fallbackParseTableBrowser(content, fileType, jsonPath);
+    return fallbackParseTableBrowser(content, fileType, jsonPath, sheetIndex);
   }
   return invoke<TableDataResult>("parse_table_data", {
     content,
     fileType,
     filePath,
     jsonPath,
+    sheetIndex,
   });
 }
 
@@ -104,7 +145,8 @@ export async function serializeTableData(
   jsonKind: string | null,
   filePath: string | null,
   originalJson?: string,
-  jsonPath: JsonPathStep[] = []
+  jsonPath: JsonPathStep[] = [],
+  sheetIndex = 0
 ): Promise<string> {
   if (!isTauriRuntime()) {
     if (fileType === "csv") {
@@ -115,6 +157,20 @@ export async function serializeTableData(
             .join(",")
         )
         .join("\n");
+    }
+    if (fileType === "excel") {
+      const parsed = originalJson
+        ? (JSON.parse(originalJson) as {
+            sheets: Array<{ name: string; headers: string[]; rows: string[][] }>;
+            activeSheetIndex: number;
+          })
+        : { sheets: [{ name: "Sheet1", headers, rows }], activeSheetIndex: 0 };
+      if (parsed.sheets[sheetIndex]) {
+        parsed.sheets[sheetIndex].headers = headers;
+        parsed.sheets[sheetIndex].rows = rows;
+        parsed.activeSheetIndex = sheetIndex;
+      }
+      return JSON.stringify(parsed, null, 2);
     }
     const replacement = buildJsonFromTableBrowser(headers, rows, jsonKind ?? "array_of_objects");
     if (jsonPath.length === 0 || !originalJson) {
@@ -132,7 +188,47 @@ export async function serializeTableData(
     filePath,
     originalJson,
     jsonPath,
+    sheetIndex,
   });
+}
+
+export async function addExcelSheet(content: string, sheetName: string): Promise<string> {
+  if (!isTauriRuntime()) {
+    const parsed = content.trim()
+      ? (JSON.parse(content) as {
+          sheets: Array<{ name: string; headers: string[]; rows: string[][] }>;
+          activeSheetIndex: number;
+        })
+      : { sheets: [], activeSheetIndex: 0 };
+    parsed.sheets.push({
+      name: sheetName.trim() || `Sheet${parsed.sheets.length + 1}`,
+      headers: ["Col 1", "Col 2", "Col 3"],
+      rows: [["", "", ""]],
+    });
+    parsed.activeSheetIndex = parsed.sheets.length - 1;
+    return JSON.stringify(parsed, null, 2);
+  }
+  return invoke<string>("add_excel_sheet", { content, sheetName });
+}
+
+export async function getWindowsIntegrationStatus(): Promise<WindowsIntegrationStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      supported: false,
+      contextMenuEnabled: false,
+      defaultAppRegistered: false,
+      exePath: "",
+    };
+  }
+  return invoke<WindowsIntegrationStatus>("get_windows_integration_status");
+}
+
+export async function setWindowsContextMenu(enabled: boolean): Promise<WindowsIntegrationStatus> {
+  return invoke<WindowsIntegrationStatus>("set_windows_context_menu", { enabled });
+}
+
+export async function registerWindowsDefaultApp(): Promise<WindowsIntegrationStatus> {
+  return invoke<WindowsIntegrationStatus>("register_windows_default_app");
 }
 
 export async function saveDraft(tabId: string, content: string): Promise<void> {
@@ -163,7 +259,17 @@ export async function restoreSession(): Promise<RestoredSession> {
   if (!isTauriRuntime()) {
     const raw = localStorage.getItem("notawa_session");
     if (!raw) {
-      return { activeTabId: null, confirmOnClose: false, theme: "dark", tabs: [], warnings: [] };
+      return {
+        activeTabId: null,
+        confirmOnClose: false,
+        theme: "dark",
+        fontSize: 14,
+        highContrast: false,
+        reducedMotion: false,
+        setupCompleted: true,
+        tabs: [],
+        warnings: [],
+      };
     }
     try {
       const parsed = JSON.parse(raw) as PersistedSession;
@@ -171,6 +277,10 @@ export async function restoreSession(): Promise<RestoredSession> {
         activeTabId: parsed.activeTabId,
         confirmOnClose: parsed.confirmOnClose,
         theme: parsed.theme ?? "dark",
+        fontSize: parsed.fontSize ?? 14,
+        highContrast: Boolean(parsed.highContrast),
+        reducedMotion: Boolean(parsed.reducedMotion),
+        setupCompleted: parsed.setupCompleted ?? true,
         tabs: parsed.tabs.map((t) => {
           const content = localStorage.getItem(`notawa_draft_${t.id}`) ?? "";
           return {
@@ -192,7 +302,17 @@ export async function restoreSession(): Promise<RestoredSession> {
         warnings: [],
       };
     } catch {
-      return { activeTabId: null, confirmOnClose: false, theme: "dark", tabs: [], warnings: [] };
+      return {
+        activeTabId: null,
+        confirmOnClose: false,
+        theme: "dark",
+        fontSize: 14,
+        highContrast: false,
+        reducedMotion: false,
+        setupCompleted: true,
+        tabs: [],
+        warnings: [],
+      };
     }
   }
   return invoke<RestoredSession>("restore_session");
@@ -285,8 +405,54 @@ function setAtJsonPathBrowser(root: unknown, path: JsonPathStep[], value: unknow
 function fallbackParseTableBrowser(
   content: string,
   fileType: FileType,
-  jsonPath: JsonPathStep[] = []
+  jsonPath: JsonPathStep[] = [],
+  sheetIndex = 0
 ): TableDataResult {
+  if (fileType === "excel") {
+    try {
+      const parsed = content.trim()
+        ? (JSON.parse(content) as {
+            sheets: Array<{ name: string; headers: string[]; rows: string[][] }>;
+            activeSheetIndex: number;
+          })
+        : {
+            sheets: [{ name: "Sheet1", headers: ["Col 1", "Col 2"], rows: [] }],
+            activeSheetIndex: 0,
+          };
+      const idx = Math.min(sheetIndex, Math.max(0, parsed.sheets.length - 1));
+      const sheet = parsed.sheets[idx];
+      return {
+        valid: true,
+        error: null,
+        errorLine: null,
+        errorColumn: null,
+        headers: sheet?.headers ?? [],
+        rows: sheet?.rows ?? [],
+        cellTypes: null,
+        totalRows: sheet?.rows?.length ?? 0,
+        jsonKind: null,
+        delimiter: null,
+        sheetNames: parsed.sheets.map((s) => s.name),
+        activeSheetIndex: idx,
+      };
+    } catch (err) {
+      return {
+        valid: false,
+        error: err instanceof Error ? err.message : "Invalid Excel data",
+        errorLine: 1,
+        errorColumn: 1,
+        headers: [],
+        rows: [],
+        cellTypes: null,
+        totalRows: 0,
+        jsonKind: null,
+        delimiter: null,
+        sheetNames: null,
+        activeSheetIndex: null,
+      };
+    }
+  }
+
   if (fileType === "json") {
     try {
       let val: unknown = JSON.parse(content);
@@ -313,6 +479,8 @@ function fallbackParseTableBrowser(
             totalRows: 0,
             jsonKind: "array_of_objects",
             delimiter: null,
+            sheetNames: null,
+            activeSheetIndex: null,
           };
         }
         if (val.every((x) => x && typeof x === "object" && !Array.isArray(x))) {
@@ -342,6 +510,8 @@ function fallbackParseTableBrowser(
             totalRows: rows.length,
             jsonKind: "array_of_objects",
             delimiter: null,
+            sheetNames: null,
+            activeSheetIndex: null,
           };
         }
         if (val.every((x) => Array.isArray(x))) {
@@ -368,6 +538,8 @@ function fallbackParseTableBrowser(
             totalRows: rows.length,
             jsonKind: "array_of_arrays",
             delimiter: null,
+            sheetNames: null,
+            activeSheetIndex: null,
           };
         }
         return {
@@ -381,6 +553,8 @@ function fallbackParseTableBrowser(
           totalRows: val.length,
           jsonKind: "array_of_primitives",
           delimiter: null,
+          sheetNames: null,
+          activeSheetIndex: null,
         };
       }
 
@@ -397,6 +571,8 @@ function fallbackParseTableBrowser(
           totalRows: entries.length,
           jsonKind: "object",
           delimiter: null,
+          sheetNames: null,
+          activeSheetIndex: null,
         };
       }
 
@@ -411,6 +587,8 @@ function fallbackParseTableBrowser(
         totalRows: 1,
         jsonKind: "primitive",
         delimiter: null,
+        sheetNames: null,
+        activeSheetIndex: null,
       };
     } catch (err) {
       return {
@@ -424,11 +602,13 @@ function fallbackParseTableBrowser(
         totalRows: 0,
         jsonKind: null,
         delimiter: null,
+        sheetNames: null,
+        activeSheetIndex: null,
       };
     }
   }
-  const lines = content.split(/\r?\n/).filter((l) => l.length > 0);
-  if (lines.length === 0) {
+  const trimmed = content.trim();
+  if (!trimmed) {
     return {
       valid: true,
       error: null,
@@ -440,10 +620,12 @@ function fallbackParseTableBrowser(
       totalRows: 0,
       jsonKind: null,
       delimiter: ",",
+      sheetNames: null,
+      activeSheetIndex: null,
     };
   }
-  const parsed = lines.map((l) => l.split(","));
-  const expected = parsed[0].length;
+  const parsed = parseCsvBrowser(content);
+  const expected = parsed[0]?.length ?? 0;
   for (let i = 1; i < parsed.length; i++) {
     if (parsed[i].length !== expected) {
       return {
@@ -457,6 +639,8 @@ function fallbackParseTableBrowser(
         totalRows: 0,
         jsonKind: null,
         delimiter: ",",
+        sheetNames: null,
+        activeSheetIndex: null,
       };
     }
   }
@@ -465,11 +649,66 @@ function fallbackParseTableBrowser(
     error: null,
     errorLine: null,
     errorColumn: null,
-    headers: parsed[0],
+    headers: parsed[0] ?? [],
     rows: parsed.slice(1),
     cellTypes: null,
-    totalRows: parsed.length - 1,
+    totalRows: Math.max(0, parsed.length - 1),
     jsonKind: null,
     delimiter: ",",
+    sheetNames: null,
+    activeSheetIndex: null,
   };
+}
+
+function parseCsvBrowser(content: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (content[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else if (ch === "\r") {
+      // ignore CR before LF or standalone
+      if (content[i + 1] !== "\n") {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = "";
+      }
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  // Drop trailing empty row if caused by trailing newline
+  if (rows.length > 0 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === "") {
+    rows.pop();
+  }
+  return rows;
 }

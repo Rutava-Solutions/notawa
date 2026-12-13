@@ -1,3 +1,4 @@
+use crate::office::{ExcelSheet, ExcelWorkbookPayload};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -22,6 +23,30 @@ pub struct TableDataResult {
     pub total_rows: usize,
     pub json_kind: Option<String>,
     pub delimiter: Option<String>,
+    pub sheet_names: Option<Vec<String>>,
+    pub active_sheet_index: Option<usize>,
+}
+
+fn empty_table_error(
+    error: String,
+    error_line: Option<usize>,
+    error_column: Option<usize>,
+    delimiter: Option<String>,
+) -> TableDataResult {
+    TableDataResult {
+        valid: false,
+        error: Some(error),
+        error_line,
+        error_column,
+        headers: Vec::new(),
+        rows: Vec::new(),
+        cell_types: None,
+        total_rows: 0,
+        json_kind: None,
+        delimiter,
+        sheet_names: None,
+        active_sheet_index: None,
+    }
 }
 
 fn json_value_type(val: &Value) -> &'static str {
@@ -96,6 +121,8 @@ pub fn parse_csv_sync(content: &str, is_tsv: bool) -> TableDataResult {
             total_rows: 0,
             json_kind: None,
             delimiter: Some(delimiter_label),
+            sheet_names: None,
+            active_sheet_index: None,
         };
     }
 
@@ -125,18 +152,7 @@ pub fn parse_csv_sync(content: &str, is_tsv: bool) -> TableDataResult {
                     }
                     _ => format!("CSV syntax error: {}", err),
                 };
-                return TableDataResult {
-                    valid: false,
-                    error: Some(message),
-                    error_line: line,
-                    error_column: None,
-                    headers: Vec::new(),
-                    rows: Vec::new(),
-                    cell_types: None,
-                    total_rows: 0,
-                    json_kind: None,
-                    delimiter: Some(delimiter_label),
-                };
+                return empty_table_error(message, line, None, Some(delimiter_label));
             }
         }
     }
@@ -153,6 +169,8 @@ pub fn parse_csv_sync(content: &str, is_tsv: bool) -> TableDataResult {
             total_rows: 0,
             json_kind: None,
             delimiter: Some(delimiter_label),
+            sheet_names: None,
+            active_sheet_index: None,
         };
     }
 
@@ -170,6 +188,8 @@ pub fn parse_csv_sync(content: &str, is_tsv: bool) -> TableDataResult {
         total_rows,
         json_kind: None,
         delimiter: Some(delimiter_label),
+        sheet_names: None,
+        active_sheet_index: None,
     }
 }
 
@@ -200,6 +220,128 @@ pub fn serialize_csv_sync(
         .map_err(|e| format!("Failed to finalize CSV output: {}", e))?;
 
     String::from_utf8(bytes).map_err(|e| format!("Invalid UTF-8 in CSV output: {}", e))
+}
+
+pub fn parse_excel_sync(content: &str, sheet_index: Option<usize>) -> TableDataResult {
+    let payload: ExcelWorkbookPayload = if content.trim().is_empty() {
+        ExcelWorkbookPayload {
+            sheets: vec![ExcelSheet {
+                name: "Sheet1".to_string(),
+                headers: vec!["Col 1".to_string(), "Col 2".to_string()],
+                rows: Vec::new(),
+            }],
+            active_sheet_index: 0,
+        }
+    } else {
+        match serde_json::from_str(content) {
+            Ok(p) => p,
+            Err(err) => {
+                return empty_table_error(
+                    format!("Invalid Excel workbook data: {}", err),
+                    Some(err.line()),
+                    Some(err.column()),
+                    None,
+                );
+            }
+        }
+    };
+
+    if payload.sheets.is_empty() {
+        return TableDataResult {
+            valid: true,
+            error: None,
+            error_line: None,
+            error_column: None,
+            headers: Vec::new(),
+            rows: Vec::new(),
+            cell_types: None,
+            total_rows: 0,
+            json_kind: None,
+            delimiter: None,
+            sheet_names: Some(Vec::new()),
+            active_sheet_index: Some(0),
+        };
+    }
+
+    let idx = sheet_index
+        .unwrap_or(payload.active_sheet_index)
+        .min(payload.sheets.len() - 1);
+    let sheet_names: Vec<String> = payload.sheets.iter().map(|s| s.name.clone()).collect();
+    let sheet = &payload.sheets[idx];
+    let total_rows = sheet.rows.len();
+
+    TableDataResult {
+        valid: true,
+        error: None,
+        error_line: None,
+        error_column: None,
+        headers: sheet.headers.clone(),
+        rows: sheet.rows.clone(),
+        cell_types: None,
+        total_rows,
+        json_kind: None,
+        delimiter: None,
+        sheet_names: Some(sheet_names),
+        active_sheet_index: Some(idx),
+    }
+}
+
+pub fn serialize_excel_sheet_sync(
+    original_json: &str,
+    sheet_index: usize,
+    headers: Vec<String>,
+    rows: Vec<Vec<String>>,
+) -> Result<String, String> {
+    let mut payload: ExcelWorkbookPayload = if original_json.trim().is_empty() {
+        ExcelWorkbookPayload {
+            sheets: vec![ExcelSheet {
+                name: "Sheet1".to_string(),
+                headers: headers.clone(),
+                rows: rows.clone(),
+            }],
+            active_sheet_index: 0,
+        }
+    } else {
+        serde_json::from_str(original_json)
+            .map_err(|e| format!("Failed parsing Excel workbook state: {}", e))?
+    };
+
+    if sheet_index >= payload.sheets.len() {
+        return Err(format!("Sheet index {} out of range.", sheet_index));
+    }
+    payload.sheets[sheet_index].headers = headers;
+    payload.sheets[sheet_index].rows = rows;
+    payload.active_sheet_index = sheet_index;
+
+    serde_json::to_string_pretty(&payload)
+        .map_err(|e| format!("Failed serializing Excel workbook state: {}", e))
+}
+
+pub fn add_excel_sheet_sync(original_json: &str, sheet_name: String) -> Result<String, String> {
+    let mut payload: ExcelWorkbookPayload = if original_json.trim().is_empty() {
+        ExcelWorkbookPayload {
+            sheets: Vec::new(),
+            active_sheet_index: 0,
+        }
+    } else {
+        serde_json::from_str(original_json)
+            .map_err(|e| format!("Failed parsing Excel workbook state: {}", e))?
+    };
+
+    let clean_name = if sheet_name.trim().is_empty() {
+        format!("Sheet{}", payload.sheets.len() + 1)
+    } else {
+        sheet_name.trim().to_string()
+    };
+    payload.sheets.push(ExcelSheet {
+        name: clean_name,
+        headers: vec!["Col 1".to_string(), "Col 2".to_string(), "Col 3".to_string()],
+        rows: vec![vec![String::new(), String::new(), String::new()]],
+    });
+    payload.active_sheet_index = payload.sheets.len() - 1;
+
+    serde_json::to_string_pretty(&payload)
+        .map_err(|e| format!("Failed serializing Excel workbook state: {}", e))
 }
 
 fn resolve_json_path<'a>(
@@ -251,6 +393,8 @@ fn extract_json_table(value: &Value) -> TableDataResult {
                     total_rows: 0,
                     json_kind: Some("array_of_objects".to_string()),
                     delimiter: None,
+                    sheet_names: None,
+                    active_sheet_index: None,
                 };
             }
 
@@ -304,6 +448,8 @@ fn extract_json_table(value: &Value) -> TableDataResult {
                     total_rows,
                     json_kind: Some("array_of_objects".to_string()),
                     delimiter: None,
+                    sheet_names: None,
+                    active_sheet_index: None,
                 }
             } else if items.iter().all(|v| v.is_array()) {
                 let max_cols = items
@@ -347,6 +493,8 @@ fn extract_json_table(value: &Value) -> TableDataResult {
                     total_rows,
                     json_kind: Some("array_of_arrays".to_string()),
                     delimiter: None,
+                    sheet_names: None,
+                    active_sheet_index: None,
                 }
             } else {
                 let headers = vec!["Index".to_string(), "Value".to_string()];
@@ -372,6 +520,8 @@ fn extract_json_table(value: &Value) -> TableDataResult {
                     total_rows,
                     json_kind: Some("array_of_primitives".to_string()),
                     delimiter: None,
+                    sheet_names: None,
+                    active_sheet_index: None,
                 }
             }
         }
@@ -399,6 +549,8 @@ fn extract_json_table(value: &Value) -> TableDataResult {
                 total_rows,
                 json_kind: Some("object".to_string()),
                 delimiter: None,
+                sheet_names: None,
+                active_sheet_index: None,
             }
         }
         other => TableDataResult {
@@ -412,63 +564,37 @@ fn extract_json_table(value: &Value) -> TableDataResult {
             total_rows: 1,
             json_kind: Some("primitive".to_string()),
             delimiter: None,
+            sheet_names: None,
+            active_sheet_index: None,
         },
     }
 }
 
 pub fn parse_json_sync(content: &str, json_path: &[JsonPathStep]) -> TableDataResult {
     if content.trim().is_empty() {
-        return TableDataResult {
-            valid: false,
-            error: Some("JSON document is empty.".to_string()),
-            error_line: Some(1),
-            error_column: Some(1),
-            headers: Vec::new(),
-            rows: Vec::new(),
-            cell_types: None,
-            total_rows: 0,
-            json_kind: None,
-            delimiter: None,
-        };
+        return empty_table_error("JSON document is empty.".to_string(), Some(1), Some(1), None);
     }
 
     let value: Value = match serde_json::from_str(content) {
         Ok(v) => v,
         Err(err) => {
-            return TableDataResult {
-                valid: false,
-                error: Some(format!(
+            return empty_table_error(
+                format!(
                     "Invalid JSON at line {}, column {}: {}",
                     err.line(),
                     err.column(),
                     err
-                )),
-                error_line: Some(err.line()),
-                error_column: Some(err.column()),
-                headers: Vec::new(),
-                rows: Vec::new(),
-                cell_types: None,
-                total_rows: 0,
-                json_kind: None,
-                delimiter: None,
-            };
+                ),
+                Some(err.line()),
+                Some(err.column()),
+                None,
+            );
         }
     };
 
     match resolve_json_path(&value, json_path) {
         Ok(target) => extract_json_table(target),
-        Err(err) => TableDataResult {
-            valid: false,
-            error: Some(err),
-            error_line: None,
-            error_column: None,
-            headers: Vec::new(),
-            rows: Vec::new(),
-            cell_types: None,
-            total_rows: 0,
-            json_kind: None,
-            delimiter: None,
-        },
+        Err(err) => empty_table_error(err, None, None, None),
     }
 }
 
@@ -635,7 +761,10 @@ mod tests {
                 JsonPathStep::Key { key: "tags".into() },
             ],
             tags.headers,
-            vec![vec!["0".into(), "rust".into()], vec!["1".into(), "tauri-v2".into()]],
+            vec![
+                vec!["0".into(), "rust".into()],
+                vec!["1".into(), "tauri-v2".into()],
+            ],
             "array_of_primitives".into(),
         )
         .unwrap();

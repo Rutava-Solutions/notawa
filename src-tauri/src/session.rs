@@ -5,6 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
+fn default_font_size() -> u16 {
+    14
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionTabMeta {
@@ -26,6 +30,14 @@ pub struct PersistedSession {
     pub active_tab_id: Option<String>,
     pub confirm_on_close: bool,
     pub theme: String,
+    #[serde(default = "default_font_size")]
+    pub font_size: u16,
+    #[serde(default)]
+    pub high_contrast: bool,
+    #[serde(default)]
+    pub reduced_motion: bool,
+    #[serde(default)]
+    pub setup_completed: bool,
     pub tabs: Vec<SessionTabMeta>,
 }
 
@@ -53,6 +65,10 @@ pub struct RestoredSession {
     pub active_tab_id: Option<String>,
     pub confirm_on_close: bool,
     pub theme: String,
+    pub font_size: u16,
+    pub high_contrast: bool,
+    pub reduced_motion: bool,
+    pub setup_completed: bool,
     pub tabs: Vec<RestoredTab>,
     pub warnings: Vec<String>,
 }
@@ -153,6 +169,10 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
             active_tab_id: None,
             confirm_on_close: false,
             theme: "dark".to_string(),
+            font_size: 14,
+            high_contrast: false,
+            reduced_motion: false,
+            setup_completed: false,
             tabs: Vec::new(),
             warnings: Vec::new(),
         });
@@ -167,6 +187,10 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
                 active_tab_id: None,
                 confirm_on_close: false,
                 theme: "dark".to_string(),
+                font_size: 14,
+                high_contrast: false,
+                reduced_motion: false,
+                setup_completed: true,
                 tabs: Vec::new(),
                 warnings: vec![format!("Previous session metadata was corrupted and reset: {}", e)],
             });
@@ -277,6 +301,10 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
         } else {
             persisted.theme
         },
+        font_size: persisted.font_size.clamp(12, 22),
+        high_contrast: persisted.high_contrast,
+        reduced_motion: persisted.reduced_motion,
+        setup_completed: persisted.setup_completed,
         tabs: restored_tabs,
         warnings,
     })

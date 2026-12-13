@@ -3,28 +3,36 @@ import { toast, Toaster } from "sonner";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { TabBar } from "@/components/TabBar";
+import { SidebarTabs } from "@/components/SidebarTabs";
+import { TitleBar } from "@/components/TitleBar";
 import { Toolbar } from "@/components/Toolbar";
 import { StatusBar } from "@/components/StatusBar";
 import { CodeEditor, type CodeEditorHandle } from "@/components/CodeEditor";
 import { MarkdownPreview, type MarkdownPreviewHandle } from "@/components/MarkdownPreview";
+import { SvgPreview } from "@/components/SvgPreview";
 import { DataTableView } from "@/components/DataTableView";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { SetupWizard } from "@/components/SetupWizard";
 import { ConfirmCloseDialog } from "@/components/ConfirmCloseDialog";
 import {
+  addExcelSheet,
   defaultViewModeForType,
   deleteDraft,
+  detectFileTypeFromName,
   formatJsonText,
   getLaunchFiles,
+  getWindowsIntegrationStatus,
   isTauriRuntime,
   openFilesDialog,
   parseTableData,
   readFileFast,
+  registerWindowsDefaultApp,
   restoreSession,
   saveDraft,
   saveFileDialog,
   saveSession,
   serializeTableData,
+  setWindowsContextMenu,
   writeFileFast,
 } from "@/lib/tauri";
 import { generateId } from "@/lib/utils";
@@ -36,6 +44,7 @@ import type {
   TableDataResult,
   ThemePreference,
   ViewMode,
+  WindowsIntegrationStatus,
 } from "@/types/editor";
 
 function makeUntitledTab(index: number): TabDocument {
@@ -61,12 +70,13 @@ function suppressTransitionsDuringThemeSwitch(apply: () => void) {
   style.textContent = "*,*::before,*::after{transition:none !important}";
   document.head.appendChild(style);
   apply();
-  // Force reflow so the instant swap paints without smearing.
   void document.documentElement.offsetHeight;
   requestAnimationFrame(() => {
     style.remove();
   });
 }
+
+const THEME_CYCLE: ThemePreference[] = ["dark", "obsidian", "monokai", "light", "system"];
 
 export function App() {
   const [tabs, setTabs] = useState<TabDocument[]>([]);
@@ -74,19 +84,48 @@ export function App() {
   const [confirmOnClose, setConfirmOnClose] = useState<boolean>(false);
   const [wordWrap, setWordWrap] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemePreference>("dark");
+  const [fontSize, setFontSize] = useState<number>(14);
+  const [highContrast, setHighContrast] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [setupOpen, setSetupOpen] = useState<boolean>(false);
+  const [setupCompleted, setSetupCompleted] = useState<boolean>(true);
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
-      : false
+      : true
   );
+  const [winStatus, setWinStatus] = useState<WindowsIntegrationStatus>({
+    supported: false,
+    contextMenuEnabled: false,
+    defaultAppRegistered: false,
+    exePath: "",
+  });
+  const [liveAnnouncement, setLiveAnnouncement] = useState<string>("");
   const [isReady, setIsReady] = useState<boolean>(false);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("notawa_sidebar_open");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("notawa_sidebar_width"));
+      return Number.isFinite(saved) && saved >= 196 && saved <= 380 ? saved : 248;
+    } catch {
+      return 248;
+    }
+  });
 
-  // Table state for active CSV/JSON tab when in table view
+  // Table state for active CSV / JSON / Excel tab
   const [tableData, setTableData] = useState<TableDataResult | null>(null);
   const [isParsingTable, setIsParsingTable] = useState<boolean>(false);
   const [jsonPath, setJsonPath] = useState<JsonPathStep[]>([]);
+  const [sheetIndex, setSheetIndex] = useState<number>(0);
 
   // Optional close confirmation state (only used when confirmOnClose === true)
   const [pendingCloseTabId, setPendingCloseTabId] = useState<string | null>(null);
@@ -94,25 +133,44 @@ export function App() {
 
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const previewRef = useRef<MarkdownPreviewHandle | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
   const untitledCounterRef = useRef<number>(1);
   const draftTimersRef = useRef<Map<string, number>>(new Map());
   const tabsRef = useRef<TabDocument[]>([]);
   const activeTabIdRef = useRef<string>("");
   const confirmOnCloseRef = useRef<boolean>(false);
   const themeRef = useRef<ThemePreference>("dark");
+  const fontSizeRef = useRef<number>(14);
+  const highContrastRef = useRef<boolean>(false);
+  const reducedMotionRef = useRef<boolean>(false);
+  const setupCompletedRef = useRef<boolean>(true);
   const browserFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const tableDataRef = useRef<TableDataResult | null>(null);
 
   tabsRef.current = tabs;
   activeTabIdRef.current = activeTabId;
   confirmOnCloseRef.current = confirmOnClose;
   themeRef.current = theme;
+  fontSizeRef.current = fontSize;
+  highContrastRef.current = highContrast;
+  reducedMotionRef.current = reducedMotion;
+  setupCompletedRef.current = setupCompleted;
+  tableDataRef.current = tableData;
 
-  const isDarkResolved = theme === "dark" || (theme === "system" && systemDark);
+  const resolvedTheme: Exclude<ThemePreference, "system"> =
+    theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  const isDarkResolved = resolvedTheme !== "light";
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null,
     [tabs, activeTabId]
   );
+
+  const announce = useCallback((msg: string) => {
+    setLiveAnnouncement("");
+    requestAnimationFrame(() => setLiveAnnouncement(msg));
+  }, []);
 
   // Watch OS color scheme
   useEffect(() => {
@@ -122,28 +180,37 @@ export function App() {
     return () => mq.removeEventListener("change", listener);
   }, []);
 
-  // Apply .dark class cleanly without transition smear
+  // Apply theme & accessibility attributes cleanly
   useEffect(() => {
     const root = document.documentElement;
-    const currentlyDark = root.classList.contains("dark");
-    if (currentlyDark !== isDarkResolved) {
-      suppressTransitionsDuringThemeSwitch(() => {
-        root.classList.toggle("dark", isDarkResolved);
-      });
-    }
-  }, [isDarkResolved]);
+    suppressTransitionsDuringThemeSwitch(() => {
+      root.classList.toggle("dark", isDarkResolved);
+      root.setAttribute("data-app-theme", resolvedTheme);
+      root.setAttribute("data-high-contrast", String(highContrast));
+      root.setAttribute("data-reduced-motion", String(reducedMotion));
+      root.style.setProperty("--editor-font-size", `${fontSize}px`);
+    });
+  }, [isDarkResolved, resolvedTheme, highContrast, reducedMotion, fontSize]);
 
-  // Helper to build persisted session snapshot
+  // Build persisted session snapshot
   const buildSessionPayload = useCallback(
     (
       nextTabs = tabsRef.current,
       nextActiveId = activeTabIdRef.current,
       nextConfirm = confirmOnCloseRef.current,
-      nextTheme = themeRef.current
+      nextTheme = themeRef.current,
+      nextFontSize = fontSizeRef.current,
+      nextHighContrast = highContrastRef.current,
+      nextReducedMotion = reducedMotionRef.current,
+      nextSetupCompleted = setupCompletedRef.current
     ): PersistedSession => ({
       activeTabId: nextActiveId || null,
       confirmOnClose: nextConfirm,
       theme: nextTheme,
+      fontSize: nextFontSize,
+      highContrast: nextHighContrast,
+      reducedMotion: nextReducedMotion,
+      setupCompleted: nextSetupCompleted,
       tabs: nextTabs.map((t) => ({
         id: t.id,
         filePath: t.filePath,
@@ -179,60 +246,79 @@ export function App() {
   }, [buildSessionPayload]);
 
   // Open file paths via Rust background reader
-  const openPaths = useCallback(async (paths: string[]) => {
-    for (const filePath of paths) {
-      const existing = tabsRef.current.find((t) => t.filePath === filePath);
-      if (existing) {
-        setActiveTabId(existing.id);
-        continue;
-      }
-      try {
-        const payload = await readFileFast(filePath);
-        const newTab: TabDocument = {
-          id: generateId(),
-          filePath: payload.path,
-          title: payload.name,
-          content: payload.content,
-          savedContent: payload.content,
-          isDirty: false,
-          fileType: payload.fileType,
-          viewMode: defaultViewModeForType(payload.fileType),
-          sizeBytes: payload.sizeBytes,
-          cursorLine: 1,
-          cursorCol: 1,
-          scrollTop: 0,
-          missingOnDisk: false,
-        };
+  const openPaths = useCallback(
+    async (paths: string[]) => {
+      for (const filePath of paths) {
+        const existing = tabsRef.current.find((t) => t.filePath === filePath);
+        if (existing) {
+          setActiveTabId(existing.id);
+          continue;
+        }
+        try {
+          const payload = await readFileFast(filePath);
+          const newTab: TabDocument = {
+            id: generateId(),
+            filePath: payload.path,
+            title: payload.name,
+            content: payload.content,
+            savedContent: payload.content,
+            isDirty: false,
+            fileType: payload.fileType,
+            viewMode: defaultViewModeForType(payload.fileType),
+            sizeBytes: payload.sizeBytes,
+            cursorLine: 1,
+            cursorCol: 1,
+            scrollTop: 0,
+            missingOnDisk: false,
+          };
 
-        setTabs((prev) => {
-          // Replace single pristine empty untitled tab when opening a file
-          if (
-            prev.length === 1 &&
-            prev[0].filePath === null &&
-            !prev[0].isDirty &&
-            prev[0].content.length === 0
-          ) {
-            return [newTab];
-          }
-          return [...prev, newTab];
-        });
-        setActiveTabId(newTab.id);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : String(err));
+          setTabs((prev) => {
+            if (
+              prev.length === 1 &&
+              prev[0].filePath === null &&
+              !prev[0].isDirty &&
+              prev[0].content.length === 0
+            ) {
+              return [newTab];
+            }
+            return [...prev, newTab];
+          });
+          setActiveTabId(newTab.id);
+          announce(`Opened ${payload.name}`);
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : String(err));
+        }
       }
-    }
-  }, []);
+    },
+    [announce]
+  );
 
-  // Restore session on startup + open CLI launch files
+  // Restore session on startup + check Windows integration + open CLI launch files
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const restored = await restoreSession();
+        const [restored, integration] = await Promise.all([
+          restoreSession(),
+          getWindowsIntegrationStatus().catch(() => ({
+            supported: false,
+            contextMenuEnabled: false,
+            defaultAppRegistered: false,
+            exePath: "",
+          })),
+        ]);
         if (cancelled) return;
 
+        setWinStatus(integration);
         setConfirmOnClose(restored.confirmOnClose);
         setTheme(restored.theme || "dark");
+        setFontSize(restored.fontSize || 14);
+        setHighContrast(Boolean(restored.highContrast));
+        setReducedMotion(Boolean(restored.reducedMotion));
+        setSetupCompleted(restored.setupCompleted);
+        if (!restored.setupCompleted && isTauriRuntime()) {
+          setSetupOpen(true);
+        }
 
         if (restored.warnings.length > 0) {
           for (const warning of restored.warnings) {
@@ -292,13 +378,17 @@ export function App() {
     };
   }, [openPaths]);
 
-  // Persist session metadata whenever tab structure, dirty state, view modes, or settings change
+  // Persist session metadata
   const sessionFingerprint = useMemo(
     () =>
       JSON.stringify({
         activeTabId,
         confirmOnClose,
         theme,
+        fontSize,
+        highContrast,
+        reducedMotion,
+        setupCompleted,
         tabs: tabs.map((t) => [
           t.id,
           t.filePath,
@@ -309,7 +399,7 @@ export function App() {
           t.missingOnDisk,
         ]),
       }),
-    [tabs, activeTabId, confirmOnClose, theme]
+    [tabs, activeTabId, confirmOnClose, theme, fontSize, highContrast, reducedMotion, setupCompleted]
   );
 
   useEffect(() => {
@@ -330,22 +420,23 @@ export function App() {
     }
   }, [activeTab]);
 
-  // Reset nested JSON drill-down path when switching tabs
+  // Reset nested JSON drill-down path and Excel sheet index when switching tabs
   useEffect(() => {
     setJsonPath([]);
+    setSheetIndex(0);
   }, [activeTab?.id]);
 
-  // Parse CSV/JSON in Rust whenever active tab is in table view
+  // Parse CSV/JSON/Excel in Rust whenever active tab is in table view
   useEffect(() => {
     if (!activeTab || activeTab.viewMode !== "table") {
       return;
     }
-    if (activeTab.fileType !== "csv" && activeTab.fileType !== "json") {
+    if (activeTab.fileType !== "csv" && activeTab.fileType !== "json" && activeTab.fileType !== "excel") {
       return;
     }
     let cancelled = false;
     setIsParsingTable(true);
-    parseTableData(activeTab.content, activeTab.fileType, activeTab.filePath, jsonPath)
+    parseTableData(activeTab.content, activeTab.fileType, activeTab.filePath, jsonPath, sheetIndex)
       .then((res) => {
         if (!cancelled) {
           setTableData(res);
@@ -365,6 +456,8 @@ export function App() {
             totalRows: 0,
             jsonKind: null,
             delimiter: null,
+            sheetNames: null,
+            activeSheetIndex: null,
           });
           setIsParsingTable(false);
         }
@@ -380,6 +473,7 @@ export function App() {
     activeTab?.fileType,
     activeTab?.filePath,
     jsonPath,
+    sheetIndex,
   ]);
 
   // Listen for native Tauri drag-and-drop and close events
@@ -466,7 +560,8 @@ export function App() {
     const newTab = makeUntitledTab(untitledCounterRef.current++);
     setTabs((prev) => [...prev, newTab]);
     setActiveTabId(newTab.id);
-  }, []);
+    announce(`Created ${newTab.title}`);
+  }, [announce]);
 
   const handleOpenFiles = useCallback(async () => {
     if (!isTauriRuntime()) {
@@ -506,14 +601,17 @@ export function App() {
           prev.map((t) => {
             if (t.id !== tab.id) return t;
             const nextViewMode: ViewMode =
-              res.fileType === "markdown" && t.viewMode === "table"
+              (res.fileType === "markdown" || res.fileType === "svg" || res.fileType === "docx") &&
+              t.viewMode === "table"
                 ? "split"
-                : (res.fileType === "csv" || res.fileType === "json") &&
-                    (t.viewMode === "preview" || t.viewMode === "split")
-                  ? "text"
-                  : res.fileType === "text"
+                : res.fileType === "excel"
+                  ? "table"
+                  : (res.fileType === "csv" || res.fileType === "json") &&
+                      (t.viewMode === "preview" || t.viewMode === "split")
                     ? "text"
-                    : t.viewMode;
+                    : res.fileType === "text"
+                      ? "text"
+                      : t.viewMode;
             return {
               ...t,
               filePath: res.path,
@@ -529,20 +627,20 @@ export function App() {
         );
         await validateBeforeSaveNotice({ ...tab, filePath: res.path, fileType: res.fileType });
         toast.success(`Saved ${res.name}`);
+        announce(`Saved ${res.name}`);
         return true;
       } catch (err) {
         toast.error(err instanceof Error ? err.message : String(err));
         return false;
       }
     },
-    [validateBeforeSaveNotice]
+    [validateBeforeSaveNotice, announce]
   );
 
   const handleSaveTab = useCallback(
     async (tab: TabDocument | null): Promise<boolean> => {
       if (!tab) return false;
       if (!isTauriRuntime()) {
-        // Browser fallback: download file
         const blob = new Blob([tab.content], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -562,6 +660,16 @@ export function App() {
 
       if (!tab.filePath || tab.missingOnDisk) {
         const chosen = await saveFileDialog(tab.filePath ?? tab.title);
+        if (!chosen) return false;
+        return saveTabToPath(tab, chosen);
+      }
+
+      const lower = tab.filePath.toLowerCase();
+      if (lower.endsWith(".xls") || lower.endsWith(".ods") || lower.endsWith(".doc")) {
+        const suggested = tab.filePath.replace(/\.(xls|ods|doc)$/i, (_, ext) =>
+          ext.toLowerCase() === "doc" ? ".docx" : ".xlsx"
+        );
+        const chosen = await saveFileDialog(suggested);
         if (!chosen) return false;
         return saveTabToPath(tab, chosen);
       }
@@ -624,12 +732,16 @@ export function App() {
   const handleChangeViewMode = useCallback(
     async (nextMode: ViewMode) => {
       if (!activeTab) return;
-      if (nextMode === "table" && (activeTab.fileType === "csv" || activeTab.fileType === "json")) {
+      if (
+        nextMode === "table" &&
+        (activeTab.fileType === "csv" || activeTab.fileType === "json" || activeTab.fileType === "excel")
+      ) {
         const parsed = await parseTableData(
           activeTab.content,
           activeTab.fileType,
           activeTab.filePath,
-          jsonPath
+          jsonPath,
+          sheetIndex
         );
         setTableData(parsed);
         if (!parsed.valid && parsed.error) {
@@ -639,8 +751,9 @@ export function App() {
       setTabs((prev) =>
         prev.map((t) => (t.id === activeTab.id ? { ...t, viewMode: nextMode } : t))
       );
+      announce(`Switched to ${nextMode} view`);
     },
-    [activeTab, jsonPath]
+    [activeTab, jsonPath, sheetIndex, announce]
   );
 
   const handleFormatJson = useCallback(
@@ -657,58 +770,143 @@ export function App() {
     [activeTab, handleContentChange]
   );
 
+  const commitTableMutation = useCallback(
+    async (nextHeaders: string[], nextRows: string[][]) => {
+      if (!activeTab) return;
+      const currentValid =
+        tableDataRef.current && tableDataRef.current.valid ? tableDataRef.current : null;
+      const optimistic: TableDataResult = currentValid
+        ? {
+            ...currentValid,
+            headers: nextHeaders,
+            rows: nextRows,
+            totalRows: nextRows.length,
+          }
+        : {
+            valid: true,
+            error: null,
+            errorLine: null,
+            errorColumn: null,
+            headers: nextHeaders,
+            rows: nextRows,
+            cellTypes: null,
+            totalRows: nextRows.length,
+            jsonKind: null,
+            delimiter: ",",
+            sheetNames: tableDataRef.current?.sheetNames ?? null,
+            activeSheetIndex: tableDataRef.current?.activeSheetIndex ?? null,
+          };
+      tableDataRef.current = optimistic;
+      setTableData(optimistic);
+
+      const serialized = await serializeTableData(
+        activeTab.fileType,
+        nextHeaders,
+        nextRows,
+        currentValid?.jsonKind ?? null,
+        activeTab.filePath,
+        activeTab.content,
+        jsonPath,
+        sheetIndex
+      );
+      handleContentChange(activeTab.id, serialized);
+    },
+    [activeTab, jsonPath, sheetIndex, handleContentChange]
+  );
+
   const handleTableCellCommit = useCallback(
     async (rowIndex: number, colIndex: number, nextValue: string) => {
-      if (!activeTab || !tableData || !tableData.valid) return;
-      const updatedRows = tableData.rows.map((r, rIdx) =>
+      const current = tableDataRef.current;
+      if (!activeTab || !current || !current.valid) return;
+      const updatedRows = current.rows.map((r, rIdx) =>
         rIdx === rowIndex ? r.map((c, cIdx) => (cIdx === colIndex ? nextValue : c)) : r
       );
       try {
-        const serialized = await serializeTableData(
-          activeTab.fileType,
-          tableData.headers,
-          updatedRows,
-          tableData.jsonKind,
-          activeTab.filePath,
-          activeTab.content,
-          jsonPath
-        );
-        setTableData({ ...tableData, rows: updatedRows });
-        handleContentChange(activeTab.id, serialized);
+        await commitTableMutation(current.headers, updatedRows);
       } catch (err) {
         toast.error(`Sync failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [activeTab, tableData, jsonPath, handleContentChange]
+    [activeTab, commitTableMutation]
+  );
+
+  const handleTableHeaderCommit = useCallback(
+    async (colIndex: number, nextHeader: string) => {
+      const current = tableDataRef.current;
+      if (!activeTab || !current || !current.valid) return;
+      const updatedHeaders = current.headers.map((h, idx) =>
+        idx === colIndex ? nextHeader : h
+      );
+      try {
+        await commitTableMutation(updatedHeaders, current.rows);
+      } catch (err) {
+        toast.error(`Header update failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [activeTab, commitTableMutation]
   );
 
   const handleTableAddRow = useCallback(async () => {
-    if (!activeTab || !tableData || !tableData.valid) return;
+    const current = tableDataRef.current;
+    if (!activeTab || !current || !current.valid) return;
     const nextRow =
-      tableData.jsonKind === "array_of_primitives"
-        ? [String(tableData.rows.length), ""]
-        : tableData.headers.map(() => "");
-    const updatedRows = [...tableData.rows, nextRow];
+      current.jsonKind === "array_of_primitives"
+        ? [String(current.rows.length), ""]
+        : current.headers.map(() => "");
     try {
-      const serialized = await serializeTableData(
-        activeTab.fileType,
-        tableData.headers,
-        updatedRows,
-        tableData.jsonKind,
-        activeTab.filePath,
-        activeTab.content,
-        jsonPath
-      );
-      setTableData({
-        ...tableData,
-        rows: updatedRows,
-        totalRows: updatedRows.length,
-      });
-      handleContentChange(activeTab.id, serialized);
+      await commitTableMutation(current.headers, [...current.rows, nextRow]);
     } catch (err) {
       toast.error(`Failed to add row: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [activeTab, tableData, jsonPath, handleContentChange]);
+  }, [activeTab, commitTableMutation]);
+
+  const handleTableAddColumn = useCallback(async () => {
+    const current = tableDataRef.current;
+    if (!activeTab || !current || !current.valid) return;
+    const nextHeaders = [...current.headers, `Col ${current.headers.length + 1}`];
+    const nextRows = current.rows.map((r) => [...r, ""]);
+    try {
+      await commitTableMutation(nextHeaders, nextRows);
+    } catch (err) {
+      toast.error(`Failed to add column: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [activeTab, commitTableMutation]);
+
+  const handleTableDeleteRow = useCallback(
+    async (rowIndex: number) => {
+      const current = tableDataRef.current;
+      if (!activeTab || !current || !current.valid) return;
+      const nextRows = current.rows.filter((_, idx) => idx !== rowIndex);
+      try {
+        await commitTableMutation(current.headers, nextRows);
+      } catch (err) {
+        toast.error(`Failed to delete row: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [activeTab, commitTableMutation]
+  );
+
+  const handleTableCreateStarter = useCallback(async () => {
+    if (!activeTab) return;
+    try {
+      await commitTableMutation(["Name", "Category", "Notes"], [["", "", ""]]);
+    } catch (err) {
+      toast.error(`Failed to create table: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [activeTab, commitTableMutation]);
+
+  const handleAddExcelSheet = useCallback(async () => {
+    if (!activeTab || activeTab.fileType !== "excel") return;
+    try {
+      const nextCount = (tableData?.sheetNames?.length ?? 1) + 1;
+      const nextContent = await addExcelSheet(activeTab.content, `Sheet${nextCount}`);
+      handleContentChange(activeTab.id, nextContent);
+      setSheetIndex(nextCount - 1);
+      toast.success(`Added Sheet${nextCount}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  }, [activeTab, tableData, handleContentChange]);
 
   const handleChangeFileType = useCallback(
     (nextType: FileType) => {
@@ -743,7 +941,31 @@ export function App() {
     [activeTab]
   );
 
-  // Global keyboard shortcuts
+  const handleToggleContextMenu = useCallback(async (enabled: boolean) => {
+    try {
+      const status = await setWindowsContextMenu(enabled);
+      setWinStatus(status);
+      toast.success(
+        enabled
+          ? 'Added "Open with Notawa" to Windows right-click menu'
+          : 'Removed "Open with Notawa" from right-click menu'
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const handleRegisterDefaultApp = useCallback(async () => {
+    try {
+      const status = await registerWindowsDefaultApp();
+      setWinStatus(status);
+      toast.success("Notawa registered — select Notawa inside Windows Default Apps.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  // Global keyboard shortcuts (including Ctrl+Tab / Ctrl+1..9 for accessibility)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -768,9 +990,30 @@ export function App() {
       } else if (key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
+      } else if (key === "b" || key === "\\") {
+        e.preventDefault();
+        setSidebarOpen((prev) => {
+          const next = !prev;
+          try {
+            localStorage.setItem("notawa_sidebar_open", String(next));
+          } catch {}
+          return next;
+        });
       } else if (key === "f" && e.shiftKey && activeTab?.fileType === "json") {
         e.preventDefault();
         handleFormatJson(true);
+      } else if (e.key === "Tab" && tabsRef.current.length > 1) {
+        e.preventDefault();
+        const curIdx = tabsRef.current.findIndex((t) => t.id === activeTabIdRef.current);
+        const delta = e.shiftKey ? -1 : 1;
+        const nextIdx = (curIdx + delta + tabsRef.current.length) % tabsRef.current.length;
+        setActiveTabId(tabsRef.current[nextIdx].id);
+      } else if (/^[1-9]$/.test(key)) {
+        const idx = Number(key) - 1;
+        if (idx < tabsRef.current.length) {
+          e.preventDefault();
+          setActiveTabId(tabsRef.current[idx].id);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -791,15 +1034,7 @@ export function App() {
     if (!files) return;
     for (const file of Array.from(files)) {
       const content = await file.text();
-      const lower = file.name.toLowerCase();
-      const ft: FileType =
-        lower.endsWith(".md") || lower.endsWith(".markdown")
-          ? "markdown"
-          : lower.endsWith(".csv") || lower.endsWith(".tsv")
-            ? "csv"
-            : lower.endsWith(".json")
-              ? "json"
-              : "text";
+      const ft = detectFileTypeFromName(file.name);
       const tab: TabDocument = {
         id: generateId(),
         filePath: null,
@@ -825,8 +1060,31 @@ export function App() {
     ? tabs.find((t) => t.id === pendingCloseTabId) ?? null
     : null;
 
+  const isDualDocType =
+    activeTab?.fileType === "markdown" || activeTab?.fileType === "docx";
+
   return (
     <TooltipProvider delayDuration={350}>
+      <a
+        href="#main-workspace"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="skip-link"
+      >
+        Skip to editor
+      </a>
+
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveAnnouncement}
+      </div>
+
       <div
         className="relative flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground"
         onDragOver={(e) => {
@@ -845,14 +1103,7 @@ export function App() {
           const files = Array.from(e.dataTransfer.files);
           for (const file of files) {
             const content = await file.text();
-            const lower = file.name.toLowerCase();
-            const ft: FileType = lower.endsWith(".md")
-              ? "markdown"
-              : lower.endsWith(".csv")
-                ? "csv"
-                : lower.endsWith(".json")
-                  ? "json"
-                  : "text";
+            const ft = detectFileTypeFromName(file.name);
             const newTab: TabDocument = {
               id: generateId(),
               filePath: null,
@@ -883,46 +1134,91 @@ export function App() {
 
         {activeTab && (
           <>
-            <Toolbar
-              fileType={activeTab.fileType}
-              viewMode={activeTab.viewMode}
+            <TitleBar
+              activeTitle={activeTab.title}
+              activePath={activeTab.filePath}
               isDirty={activeTab.isDirty}
-              wordWrap={wordWrap}
-              theme={theme}
-              isDarkResolved={isDarkResolved}
-              onNew={handleNewTab}
-              onOpen={handleOpenFiles}
-              onSave={() => handleSaveTab(activeTab)}
-              onSaveAs={() => handleSaveAsTab(activeTab)}
-              onChangeViewMode={handleChangeViewMode}
-              onFormatJson={handleFormatJson}
-              onFindReplace={() => editorRef.current?.openFindReplace()}
-              onToggleWordWrap={() => setWordWrap((w) => !w)}
-              onCycleTheme={() =>
-                setTheme((prev) =>
-                  prev === "dark" ? "light" : prev === "light" ? "system" : "dark"
-                )
+              sidebarOpen={sidebarOpen}
+              onToggleSidebar={() =>
+                setSidebarOpen((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem("notawa_sidebar_open", String(next));
+                  } catch {}
+                  return next;
+                })
               }
-              onOpenSettings={() => setSettingsOpen(true)}
             />
 
-            <TabBar
-              tabs={tabs}
-              activeTabId={activeTab.id}
-              onSelectTab={setActiveTabId}
-              onCloseTab={handleRequestCloseTab}
-              onNewTab={handleNewTab}
-            />
+            <div className="flex flex-1 min-h-0 overflow-hidden">
+              {sidebarOpen && (
+                <SidebarTabs
+                  tabs={tabs}
+                  activeTabId={activeTab.id}
+                  width={sidebarWidth}
+                  onWidthChange={(w) => {
+                    setSidebarWidth(w);
+                    try {
+                      localStorage.setItem("notawa_sidebar_width", String(w));
+                    } catch {}
+                  }}
+                  theme={theme}
+                  isDarkResolved={isDarkResolved}
+                  onSelectTab={setActiveTabId}
+                  onCloseTab={handleRequestCloseTab}
+                  onNewTab={handleNewTab}
+                  onOpenFiles={handleOpenFiles}
+                  onCycleTheme={() =>
+                    setTheme((prev) => {
+                      const idx = THEME_CYCLE.indexOf(prev);
+                      return THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+                    })
+                  }
+                  onOpenSetupWizard={() => setSetupOpen(true)}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                />
+              )}
 
-            <main className="relative flex-1 overflow-hidden">
-              {activeTab.fileType === "markdown" && activeTab.viewMode === "split" ? (
+              <div className="flex flex-1 min-w-0 flex-col overflow-hidden bg-background">
+                <Toolbar
+                  activeTitle={activeTab.title}
+                  fileType={activeTab.fileType}
+                  viewMode={activeTab.viewMode}
+                  isDirty={activeTab.isDirty}
+                  wordWrap={wordWrap}
+                  sidebarOpen={sidebarOpen}
+                  onToggleSidebar={() =>
+                    setSidebarOpen((prev) => {
+                      const next = !prev;
+                      try {
+                        localStorage.setItem("notawa_sidebar_open", String(next));
+                      } catch {}
+                      return next;
+                    })
+                  }
+                  onSave={() => handleSaveTab(activeTab)}
+                  onSaveAs={() => handleSaveAsTab(activeTab)}
+                  onChangeViewMode={handleChangeViewMode}
+                  onFormatJson={handleFormatJson}
+                  onFindReplace={() => editorRef.current?.openFindReplace()}
+                  onToggleWordWrap={() => setWordWrap((w) => !w)}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                />
+
+                <main
+                  id="main-workspace"
+                  ref={mainRef}
+                  tabIndex={-1}
+                  className="relative flex-1 overflow-hidden focus:outline-none"
+                >
+              {isDualDocType && activeTab.viewMode === "split" ? (
                 <div className="grid h-full grid-cols-2 divide-x divide-border">
                   <div className="h-full overflow-hidden">
                     <CodeEditor
                       ref={editorRef}
                       value={activeTab.content}
                       fileType={activeTab.fileType}
-                      isDark={isDarkResolved}
+                      resolvedTheme={resolvedTheme}
                       wordWrap={wordWrap}
                       onChange={(val) => handleContentChange(activeTab.id, val)}
                       onCursorChange={(line, col) =>
@@ -941,13 +1237,53 @@ export function App() {
                     <MarkdownPreview
                       ref={previewRef}
                       content={activeTab.content}
+                      onChange={(val) => handleContentChange(activeTab.id, val)}
                       onScrollRatioChange={(ratio) => editorRef.current?.setScrollRatio(ratio)}
                     />
                   </div>
                 </div>
-              ) : activeTab.fileType === "markdown" && activeTab.viewMode === "preview" ? (
-                <MarkdownPreview ref={previewRef} content={activeTab.content} />
-              ) : (activeTab.fileType === "csv" || activeTab.fileType === "json") &&
+              ) : isDualDocType && activeTab.viewMode === "preview" ? (
+                <MarkdownPreview
+                  ref={previewRef}
+                  content={activeTab.content}
+                  onChange={(val) => handleContentChange(activeTab.id, val)}
+                />
+              ) : activeTab.fileType === "svg" && activeTab.viewMode === "split" ? (
+                <div className="grid h-full grid-cols-2 divide-x divide-border">
+                  <div className="h-full overflow-hidden">
+                    <CodeEditor
+                      ref={editorRef}
+                      value={activeTab.content}
+                      fileType="svg"
+                      resolvedTheme={resolvedTheme}
+                      wordWrap={wordWrap}
+                      onChange={(val) => handleContentChange(activeTab.id, val)}
+                      onCursorChange={(line, col) =>
+                        setTabs((prev) =>
+                          prev.map((t) =>
+                            t.id === activeTab.id
+                              ? { ...t, cursorLine: line, cursorCol: col }
+                              : t
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="h-full overflow-hidden">
+                    <SvgPreview
+                      content={activeTab.content}
+                      onJumpToCode={() => handleChangeViewMode("text")}
+                    />
+                  </div>
+                </div>
+              ) : activeTab.fileType === "svg" && activeTab.viewMode === "preview" ? (
+                <SvgPreview
+                  content={activeTab.content}
+                  onJumpToCode={() => handleChangeViewMode("text")}
+                />
+              ) : (activeTab.fileType === "csv" ||
+                  activeTab.fileType === "json" ||
+                  activeTab.fileType === "excel") &&
                 activeTab.viewMode === "table" ? (
                 <DataTableView
                   fileType={activeTab.fileType}
@@ -955,8 +1291,30 @@ export function App() {
                   isParsing={isParsingTable}
                   jsonPath={jsonPath}
                   onChangeJsonPath={setJsonPath}
+                  onSelectSheet={setSheetIndex}
+                  onAddSheet={activeTab.fileType === "excel" ? handleAddExcelSheet : undefined}
                   onCellCommit={handleTableCellCommit}
+                  onHeaderCommit={
+                    activeTab.fileType === "csv" || activeTab.fileType === "excel"
+                      ? handleTableHeaderCommit
+                      : undefined
+                  }
                   onAddRow={handleTableAddRow}
+                  onAddColumn={
+                    activeTab.fileType === "csv" || activeTab.fileType === "excel"
+                      ? handleTableAddColumn
+                      : undefined
+                  }
+                  onDeleteRow={
+                    activeTab.fileType === "csv" || activeTab.fileType === "excel"
+                      ? handleTableDeleteRow
+                      : undefined
+                  }
+                  onCreateStarterTable={
+                    activeTab.fileType === "csv" || activeTab.fileType === "excel"
+                      ? handleTableCreateStarter
+                      : undefined
+                  }
                   onJumpToTextError={handleJumpToTextError}
                 />
               ) : (
@@ -964,7 +1322,7 @@ export function App() {
                   ref={editorRef}
                   value={activeTab.content}
                   fileType={activeTab.fileType}
-                  isDark={isDarkResolved}
+                  resolvedTheme={resolvedTheme}
                   wordWrap={wordWrap}
                   onChange={(val) => handleContentChange(activeTab.id, val)}
                   onCursorChange={(line, col) =>
@@ -976,9 +1334,11 @@ export function App() {
                   }
                 />
               )}
-            </main>
+                </main>
 
-            <StatusBar tab={activeTab} onChangeFileType={handleChangeFileType} />
+                <StatusBar tab={activeTab} onChangeFileType={handleChangeFileType} />
+              </div>
+            </div>
           </>
         )}
 
@@ -991,6 +1351,20 @@ export function App() {
           </div>
         )}
 
+        {/* Branded First-Run Setup Screen */}
+        <SetupWizard
+          open={setupOpen}
+          theme={theme}
+          onThemeChange={setTheme}
+          winStatus={winStatus}
+          onToggleContextMenu={handleToggleContextMenu}
+          onRegisterDefaultApp={handleRegisterDefaultApp}
+          onComplete={() => {
+            setSetupCompleted(true);
+            setSetupOpen(false);
+          }}
+        />
+
         {/* Settings Dialog */}
         <SettingsDialog
           open={settingsOpen}
@@ -1001,6 +1375,16 @@ export function App() {
           onWordWrapChange={setWordWrap}
           theme={theme}
           onThemeChange={setTheme}
+          fontSize={fontSize}
+          onFontSizeChange={setFontSize}
+          highContrast={highContrast}
+          onHighContrastChange={setHighContrast}
+          reducedMotion={reducedMotion}
+          onReducedMotionChange={setReducedMotion}
+          winStatus={winStatus}
+          onToggleContextMenu={handleToggleContextMenu}
+          onRegisterDefaultApp={handleRegisterDefaultApp}
+          onOpenSetupWizard={() => setSetupOpen(true)}
         />
 
         {/* Optional Close Tab Confirmation */}
@@ -1036,7 +1420,6 @@ export function App() {
           onCancel={() => setPendingWindowClose(false)}
           onDiscard={async () => {
             setPendingWindowClose(false);
-            // Mark tabs clean before closing or clear drafts when user explicitly discards
             await Promise.all(tabsRef.current.map((t) => deleteDraft(t.id).catch(() => {})));
             await saveSession({
               ...buildSessionPayload(),

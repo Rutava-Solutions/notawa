@@ -25,6 +25,7 @@ export default defineConfig(async () => ({
             "@codemirror/language",
             "@codemirror/lang-markdown",
             "@codemirror/lang-json",
+            "@codemirror/lang-xml",
             "@lezer/highlight",
           ],
           markdown: ["react-markdown", "remark-gfm"],

@@ -1,5 +1,13 @@
 import React, { useRef } from "react";
-import { AlertCircle, FileCode2, FileSpreadsheet, FileText, Plus, X } from "lucide-react";
+import {
+  AlertCircle,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
+  Plus,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FileType, TabDocument } from "@/types/editor";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,9 +27,12 @@ function FileTypeIcon({ fileType, active }: { fileType: FileType; active: boolea
   );
   switch (fileType) {
     case "csv":
+    case "excel":
       return <FileSpreadsheet className={cls} />;
     case "json":
       return <FileCode2 className={cls} />;
+    case "svg":
+      return <ImageIcon className={cls} />;
     default:
       return <FileText className={cls} />;
   }

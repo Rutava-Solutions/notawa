@@ -1,8 +1,15 @@
-export type FileType = "text" | "markdown" | "csv" | "json";
+export type FileType =
+  | "text"
+  | "markdown"
+  | "csv"
+  | "json"
+  | "svg"
+  | "excel"
+  | "docx";
 
 export type ViewMode = "text" | "preview" | "split" | "table";
 
-export type ThemePreference = "system" | "light" | "dark";
+export type ThemePreference = "dark" | "obsidian" | "monokai" | "light" | "system";
 
 export interface TabDocument {
   id: string;
@@ -35,6 +42,8 @@ export interface TableDataResult {
   totalRows: number;
   jsonKind: string | null;
   delimiter: string | null;
+  sheetNames: string[] | null;
+  activeSheetIndex: number | null;
 }
 
 export interface FileReadPayload {
@@ -54,6 +63,13 @@ export interface FileWritePayload {
   fileType: FileType;
 }
 
+export interface WindowsIntegrationStatus {
+  supported: boolean;
+  contextMenuEnabled: boolean;
+  defaultAppRegistered: boolean;
+  exePath: string;
+}
+
 export interface SessionTabMeta {
   id: string;
   filePath: string | null;
@@ -71,6 +87,10 @@ export interface PersistedSession {
   activeTabId: string | null;
   confirmOnClose: boolean;
   theme: ThemePreference;
+  fontSize: number;
+  highContrast: boolean;
+  reducedMotion: boolean;
+  setupCompleted: boolean;
   tabs: SessionTabMeta[];
 }
 
@@ -94,6 +114,10 @@ export interface RestoredSession {
   activeTabId: string | null;
   confirmOnClose: boolean;
   theme: ThemePreference;
+  fontSize: number;
+  highContrast: boolean;
+  reducedMotion: boolean;
+  setupCompleted: boolean;
   tabs: RestoredTab[];
   warnings: string[];
 }
