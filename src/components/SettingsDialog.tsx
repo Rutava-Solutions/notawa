@@ -218,7 +218,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     Settings
                   </DialogTitle>
                   <DialogDescription className="text-[11px] leading-tight mt-0.5">
-                    Notawa v0.1.0
+                    Notawa v0.1.1
                   </DialogDescription>
                 </div>
               </div>

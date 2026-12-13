@@ -1,7 +1,7 @@
 {
   "name": "notawa",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Fast, lightweight cross-platform file reader and editor built with Tauri v2, Rust, React, Tailwind CSS v4, and shadcn/ui.",
   "scripts": {

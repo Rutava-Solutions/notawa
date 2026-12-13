@@ -1,6 +1,6 @@
 [package]
 name = "notawa"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight cross-platform file reader and editor"
 authors = ["Notawa Contributors"]
 edition = "2021"
