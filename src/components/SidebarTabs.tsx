@@ -249,19 +249,12 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
               onKeyDown={(e) => handleTabKeyDown(e, idx, tab.id)}
               title={tab.filePath ?? tab.title}
               className={cn(
-                "group relative flex min-h-[32px] items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "group relative flex min-h-[32px] items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 isActive
-                  ? "bg-secondary text-foreground font-medium shadow-2xs"
-                  : "text-muted-foreground hover:bg-secondary/55 hover:text-foreground"
+                  ? "border-border/90 bg-secondary text-foreground font-medium shadow-2xs"
+                  : "border-transparent text-muted-foreground hover:bg-secondary/55 hover:text-foreground"
               )}
             >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-primary"
-                />
-              )}
-
               <SidebarFileIcon fileType={tab.fileType} active={isActive} />
 
               <div className="min-w-0 flex-1">

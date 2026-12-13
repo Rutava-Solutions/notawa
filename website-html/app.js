@@ -12,7 +12,7 @@
     try {
       localStorage.setItem("notawa_web_theme", theme);
     } catch {
-      // ignore storage failure
+      // ignore storage errors
     }
   }
 
@@ -23,42 +23,41 @@
       return null;
     }
   })();
-  setTheme(savedTheme === "light" ? "light" : "dark");
+  setTheme(savedTheme === "dark" ? "dark" : "light");
 
   themeBtn?.addEventListener("click", () => {
-    const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     setTheme(next);
   });
 
-  // Hero interactive desktop tab preview
-  const tabs = Array.from(document.querySelectorAll(".editor-tab"));
-  const previewImg = document.getElementById("hero-preview-img");
-  const statusFile = document.getElementById("status-file");
-  const statusMode = document.getElementById("status-mode");
+  // Showcase tab switcher
+  const tabs = Array.from(document.querySelectorAll(".showcase-tab"));
+  const showcaseImg = document.getElementById("showcase-img");
+  const showcaseCaption = document.getElementById("showcase-caption");
 
   function activateTab(tab) {
     tabs.forEach((t) => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
     const src = tab.getAttribute("data-src");
     const alt = tab.getAttribute("data-alt");
-    const file = tab.getAttribute("data-file");
-    const mode = tab.getAttribute("data-mode");
-    if (previewImg && src) {
-      previewImg.setAttribute("src", src);
-      if (alt) previewImg.setAttribute("alt", alt);
+    const caption = tab.getAttribute("data-caption");
+    if (showcaseImg && src) {
+      showcaseImg.setAttribute("src", src);
+      if (alt) showcaseImg.setAttribute("alt", alt);
     }
-    if (statusFile && file) statusFile.textContent = file;
-    if (statusMode && mode) statusMode.textContent = mode;
+    if (showcaseCaption && caption) {
+      showcaseCaption.textContent = caption;
+    }
   }
 
   tabs.forEach((tab, idx) => {
     tab.addEventListener("click", () => activateTab(tab));
     tab.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight") {
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
         const next = tabs[(idx + 1) % tabs.length];
         activateTab(next);
         next.focus();
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
         e.preventDefault();
         const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
         activateTab(prev);
@@ -67,7 +66,7 @@
     });
   });
 
-  // Screenshot lightbox
+  // Lightbox dialog
   const lightbox = document.getElementById("screenshot-lightbox");
   const lightboxImg = document.getElementById("lightbox-img");
   const lightboxTitle = document.getElementById("lightbox-title");
@@ -83,19 +82,13 @@
     lightbox.showModal();
   }
 
-  previewImg?.addEventListener("click", () => {
-    openLightbox(
-      previewImg.getAttribute("src") || "",
-      previewImg.getAttribute("alt") || "Notawa screenshot",
-      previewImg
-    );
-  });
-
-  document.querySelectorAll(".gallery-trigger").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const img = btn.querySelector("img");
-      if (!img) return;
-      openLightbox(img.getAttribute("src") || "", img.getAttribute("alt") || "", btn);
+  document.querySelectorAll(".lightbox-trigger").forEach((img) => {
+    img.addEventListener("click", () => {
+      openLightbox(
+        img.getAttribute("src") || "",
+        img.getAttribute("alt") || "Notawa screenshot",
+        img
+      );
     });
   });
 
@@ -107,7 +100,7 @@
     lastTrigger?.focus?.();
   });
 
-  // Copy command snippet buttons
+  // Copy command snippet button
   document.querySelectorAll("[data-copy-target]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const targetId = btn.getAttribute("data-copy-target");
@@ -121,8 +114,27 @@
           btn.textContent = prev || "Copy";
         }, 1400);
       } catch {
-        // ignore clipboard errors
+        // ignore clipboard failure
       }
     });
   });
+
+  // Scroll-reveal observer for sections below the fold
+  const revealEls = Array.from(document.querySelectorAll("[data-reveal]"));
+  if ("IntersectionObserver" in window && revealEls.length > 0) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("is-visible"));
+  }
 })();

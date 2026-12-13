@@ -154,6 +154,12 @@ body,
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--primary);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--primary) 26%, transparent);
+  color: var(--foreground);
 }
 
 .skip-link {
@@ -407,11 +413,12 @@ body,
 
 .markdown-preview blockquote {
   margin: 1em 0;
-  padding: 0.4em 1em;
-  border-inline-start: 2px solid var(--brand-gold);
+  padding: 0.65em 1em;
+  border: 1px solid var(--border);
   background: var(--card);
   color: var(--muted-foreground);
-  border-radius: 0 6px 6px 0;
+  border-radius: 8px;
+  font-style: italic;
 }
 
 .markdown-preview code {

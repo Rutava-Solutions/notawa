@@ -91,9 +91,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <span className="text-[12.5px] font-semibold tracking-tight text-foreground">
             Notawa
           </span>
-          <span className="hidden sm:inline-flex items-center rounded border border-border bg-card/80 px-1.5 py-px text-[10px] font-medium text-muted-foreground">
-            Editor
-          </span>
         </div>
 
         <Tooltip>

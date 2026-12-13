@@ -2,14 +2,14 @@
   <img src="src/assets/notawa-logo.png" alt="Notawa Logo" width="112" height="112" />
   <h1>Notawa</h1>
   <p>
-    <strong>A fast, lightweight desktop file reader and editor built with Tauri v2, Rust, React 19, Tailwind CSS v4, and shadcn/ui.</strong>
+    <strong>A 5.77 MB Notepad replacement desktop file reader and editor built with Tauri v2, Rust, React 19, Tailwind CSS v4, and CodeMirror 6.</strong>
   </p>
   <p>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-e2b86b?style=flat-square" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/License-Proprietary_Freeware-1d63ed?style=flat-square" alt="Proprietary Freeware License" />
     <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/Rust-Backend-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
-    <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
+    <img src="https://img.shields.io/badge/Installer-2.57_MB_NSIS-10b981?style=flat-square" alt="2.57 MB NSIS Setup" />
   </p>
 </div>
 
@@ -17,19 +17,40 @@
 
 ## Why Notawa?
 
-Notawa is a lightweight, distraction-free alternative to heavy Electron editors and barebones system notepads. Powered by the OS native WebView and a multi-threaded Rust backend, it opens instantaneously, keeps memory usage low, and protects your work with **Hot Exit** session recovery.
+Notawa is a lightweight, distraction-free Notepad killer built with a native Rust backend and OS WebView2 (`5.77 MB` release executable, `2.57 MB` branded NSIS setup installer). It opens instantaneously, preserves unsaved drafts via **Hot Exit**, and handles plain text, Markdown, CSV, JSON, Excel spreadsheets, Word documents, and SVG vector files in one unified Notion-inspired workspace.
 
-- **True Dark OLED Default Theme:** Calibrated `#000000` canvas with high-contrast syntax highlighting, plus Light and System modes.
-- **Hot Exit & Crash Recovery:** Continuously caches unsaved edits and untitled drafts under your OS app-data `recovery/` directory without touching files on disk until saved. Close immediately without blocking prompts (or re-enable close confirmations in Settings).
-- **Plain Text (`CodeMirror 6`):** Line numbers, undo/redo, find & replace (`Ctrl+F` / `Ctrl+H`), rectangular selection, and multi-cursor editing (`Alt+Click` / `Ctrl+D`).
-- **Markdown Dual View (`react-markdown` + GFM):** Switch effortlessly between **Raw text**, **Split view** with two-way synchronized scrolling, and **Preview**.
-- **CSV & JSON Table Engine (`TanStack Table` + `Rust`):** Offloads parsing up to 50 MB off the UI thread, renders virtualized tables, validates syntax with line/column errors, pretty-prints/minifies JSON, supports **nested JSON list & object drill-down** with breadcrumbs, **1-click copy buttons on every table cell**, and syncs inline cell edits back to Text view.
+---
+
+## What's Inside
+
+- **Notion-Inspired Workspace & Custom Title Bar:**
+  - Frameless custom-branded top **Title Bar** with Notawa identity badge, active file indicator, draggable caption region, and Windows minimize/maximize/close controls.
+  - Collapsible, resizable **Left Open Tabs Sidebar** (`Ctrl+B`) with live tab filtering, keyboard navigation (`ArrowUp`/`ArrowDown`), `+ Add a page`, and pinned Theme/Setup/Settings controls.
+  - Document breadcrumb bar (`Workspace > file · Saved/Edited`) above the active canvas.
+- **Directly Editable Markdown Preview & `.docx` Workflow:**
+  - Switch between **Raw text**, **Split**, and **Preview** modes.
+  - Click directly inside Preview to edit headings, paragraphs, bold/italic/strikethrough, inline code, links, tables, quotes, and interactive `[ ]` / `[x]` task checklists using the built-in WYSIWYG toolbar (`markdownRich.ts`), synced live back to Markdown source.
+- **Single-Click Editable CSV, JSON & Excel Grids (`TanStack Table` + `Rust`):**
+  - **CSV & TSV:** Single-click any cell to edit, use `Tab`/`Shift+Tab`/`Enter` spreadsheet navigation, rename column headers inline, add columns (`+ Col`), add/delete rows, create starter tables from empty CSVs, sort/filter, and copy any cell with one click.
+  - **JSON:** Validates syntax with line/column jump-to-error, formats/minifies, renders nested lists/objects cleanly without flattening errors, and drills into nested arrays/objects via clickable breadcrumb paths.
+  - **Excel (`.xlsx`, `.xls`, `.xlsm`, `.ods`):** Reads multi-sheet workbooks via `calamine`, adds sheets (`+ Sheet`), edits cells/headers, and writes `.xlsx` cleanly via `rust_xlsxwriter`.
+- **Word (`.docx` / `.doc`) & SVG Viewer/Editor:**
+  - Reads and writes OpenXML `.docx` documents via editable Markdown split view (`zip` + `quick-xml`), plus extracts text from legacy `.doc` via `cfb`.
+  - Reads and edits `.svg` files with XML highlighting alongside a sanitized visual inspector featuring `25%–400%` zoom and `checker`/`dark`/`light` backdrops.
+- **5 Workspace Themes & Accessibility Controls:**
+  - Built-in **Dark** (`#000000`), **Obsidian** (`#090b10`), **Monokai** (`#181615`), **Light** (`#ffffff`), and **System** themes.
+  - Font size stepper (`12px–22px`), high-contrast border & focus-ring mode, reduced motion override, skip-to-editor link, and live ARIA announcements.
+- **Branded Setup Wizard & Windows Integration:**
+  - Discord-style multi-step first-run **Setup Wizard** for choosing a theme, enabling `"Open with Notawa"` in Windows Explorer right-click menus (`HKCU`, no UAC required), and prompting Windows Default Apps (`ms-settings:defaultapps`).
+  - Redesigned **Sidebar Settings Modal** grouped into `Appearance`, `Accessibility`, `Editor & Recovery`, `Windows & Files`, and `Shortcuts`.
+- **Hot Exit Crash Recovery:**
+  - Continuously caches unsaved edits and untitled drafts under your OS app-data `recovery/` directory so closing never loses work.
 
 ---
 
 ## Screenshots
 
-### Markdown Split View (Dark Mode)
+### Notion Workspace & Editable Markdown Split (Dark Mode)
 ![Markdown Split View in Dark Mode](screen-shots/01-markdown-split-dark.png)
 
 ### JSON Table View with Nested Lists & Copy Actions
@@ -38,52 +59,43 @@ Notawa is a lightweight, distraction-free alternative to heavy Electron editors 
 ### Nested JSON Drill-Down & Breadcrumb Navigation
 ![Nested JSON Drill-Down](screen-shots/03-nested-json-drilldown.png)
 
-### Settings & Keyboard Shortcuts
+### Sidebar Settings & Theme Controls
 ![Settings Modal in Dark Mode](screen-shots/04-settings-dark.png)
 
-### CSV Table View (Light Theme)
+### Click-to-Edit CSV Table View (Light Mode)
 ![CSV Table View in Light Mode](screen-shots/05-csv-table-light-mode.png)
 
 ---
 
-## Getting Started (`pnpm`)
+## Internal Development & Packaging (`pnpm`)
 
 ### Prerequisites
 
 - **Node.js** 20+ & **pnpm**
 - **Rust** (`rustup` / `cargo`)
-- **Platform build tools:**
-  - **Windows:** WebView2 (built into Windows 11) + MSVC Build Tools / Windows SDK or MinGW-W64
-  - **macOS:** Xcode Command Line Tools
-  - **Linux:** `webkit2gtk-4.1`, `libgtk-3-dev`, `librsvg2-dev`
+- **Windows Toolchain:** WebView2 + MSVC Build Tools / Windows SDK or MinGW-W64 (WinLibs)
 
-### Development
+### Commands
 
 ```bash
-# Install dependencies
+# Install workspace dependencies
 pnpm install
 
-# Launch Notawa desktop app in development mode
+# Launch desktop app in dev mode
 pnpm tauri dev
-```
 
-### Building & Installers
-
-```bash
 # Type-check and build frontend assets
 pnpm build
 
-# Run Rust backend unit tests
+# Run Rust unit tests
 cargo test --manifest-path src-tauri/Cargo.toml
 
-# Build standalone release executable (no installer bundle)
+# Build standalone release executable
 pnpm tauri build --no-bundle
 
-# Build platform installers (.exe NSIS / .msi / .dmg / .deb / .AppImage)
-pnpm tauri build
+# Build branded Windows NSIS installer
+pnpm tauri build --bundles nsis
 ```
-
-> **Windows Tip:** To build only the compact NSIS `.exe` setup installer, run `pnpm tauri build --bundles nsis`.
 
 ---
 
@@ -95,32 +107,44 @@ pnpm tauri build
 | Open local file(s) | `Ctrl+O` |
 | Save / Save as | `Ctrl+S` / `Ctrl+Shift+S` |
 | Close active tab | `Ctrl+W` |
+| Toggle left open-tabs sidebar | `Ctrl+B` / `Ctrl+\` |
+| Next / Previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Jump to tab 1–9 | `Ctrl+1` .. `Ctrl+9` |
 | Find & replace | `Ctrl+F` / `Ctrl+H` |
 | Multi-cursor select next match | `Ctrl+D` / `Alt+Click` |
-| Pretty-print JSON | `Ctrl+Shift+F` |
+| Format JSON | `Ctrl+Shift+F` |
 | Open settings | `Ctrl+,` |
 
 ---
 
-## Architecture
+## Project Structure
 
 ```text
-├── src/                        # React 19 + TypeScript + Tailwind CSS v4 frontend
+├── src/
 │   ├── components/
-│   │   ├── CodeEditor.tsx      # CodeMirror 6 with custom Dark & Light themes
-│   │   ├── DataTableView.tsx   # Virtualized TanStack Table, cell copy & nested JSON drill-down
-│   │   ├── MarkdownPreview.tsx # GFM Markdown renderer with synced scroll
-│   │   ├── Toolbar.tsx         # Context-aware view switcher & file actions
-│   │   ├── TabBar.tsx          # Keyboard-navigable tab strip with dirty indicators
-│   │   ├── StatusBar.tsx       # Cursor position, byte size, Hot Exit & syntax selector
-│   │   └── SettingsDialog.tsx  # Theme, word wrap, close confirmation & shortcuts
-│   └── lib/tauri.ts            # Typed Tauri v2 IPC + browser preview fallback
-├── src-tauri/                  # Rust backend (Tauri v2)
+│   │   ├── TitleBar.tsx        # Custom branded frameless title bar + window controls
+│   │   ├── SidebarTabs.tsx     # Notion-style collapsible left open-tabs rail
+│   │   ├── Toolbar.tsx         # Document breadcrumb & mode switcher header
+│   │   ├── CodeEditor.tsx      # CodeMirror 6 (Text, Markdown, JSON, XML, CSV)
+│   │   ├── MarkdownPreview.tsx # Directly editable WYSIWYG Markdown & DOCX canvas
+│   │   ├── DataTableView.tsx   # Virtualized click-to-edit CSV/Excel/JSON grid
+│   │   ├── SvgPreview.tsx      # Sanitized SVG inspector with zoom & backdrops
+│   │   ├── SetupWizard.tsx     # Branded Discord-style first-run onboarding modal
+│   │   ├── SettingsDialog.tsx  # 2-pane sidebar Settings dialog
+│   │   └── StatusBar.tsx       # Cursor, size, Hot Exit & syntax mode bar
+│   └── lib/
+│       ├── markdownRich.ts     # Bidirectional Markdown <-> editable DOM converter
+│       └── tauri.ts            # Typed Tauri v2 IPC + browser fallback helpers
+├── src-tauri/
+│   ├── nsis/                   # Branded sidebar.bmp, header.bmp & Explorer hooks.nsh
 │   └── src/
-│       ├── file_ops.rs         # Async file I/O (50 MB cap, binary/UTF-8 guards)
-│       ├── parser.rs           # Background CSV/JSON parsing, nested paths & serialization
-│       └── session.rs          # Atomic Hot Exit draft & session persistence
-└── screen-shots/               # Application screenshots
+│       ├── file_ops.rs         # Async UTF-8 & binary file I/O (50 MB cap)
+│       ├── office.rs           # Excel (calamine/rust_xlsxwriter) & Word (DOCX/DOC)
+│       ├── parser.rs           # Background CSV, Excel & nested JSON table engine
+│       ├── session.rs          # Atomic Hot Exit draft & session persistence
+│       └── win_integration.rs  # HKCU Windows right-click menu & Default Apps
+├── screen-shots/               # Desktop application captures
+└── website-html/               # Static marketing & download site
 ```
 
 ---
@@ -157,4 +181,4 @@ pnpm tauri build
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Copyright (c) 2026 Rutava Solutions. Free to download and use as compiled desktop software; source code is proprietary and closed-source. See [LICENSE](LICENSE).
