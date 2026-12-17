@@ -109,24 +109,36 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         )}
       </div>
 
-      {/* Center: Draggable window caption showing active document */}
+      {/* Center: Draggable window caption (avoids duplicating active tab title in tab-bar mode) */}
       <div
         data-tauri-drag-region
         className="hidden sm:flex flex-1 items-center justify-center gap-1.5 px-4 min-w-0"
         title={activePath ?? activeTitle}
       >
-        {isDirty && (
-          <span
-            aria-label="Unsaved changes"
-            className="pointer-events-none h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-          />
-        )}
-        <span className="pointer-events-none truncate text-xs font-medium text-foreground/85 max-w-[32vw]">
-          {activeTitle}
-        </span>
-        {activePath && (
-          <span className="pointer-events-none hidden lg:inline truncate text-[11px] text-muted-foreground max-w-[26vw]">
-            — {activePath}
+        {navLayout === "sidebar" ? (
+          <>
+            {isDirty && (
+              <span
+                aria-label="Unsaved changes"
+                className="pointer-events-none h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+              />
+            )}
+            <span className="pointer-events-none truncate text-xs font-medium text-foreground/85 max-w-[32vw]">
+              {activeTitle}
+            </span>
+            {activePath && (
+              <span className="pointer-events-none hidden lg:inline truncate text-[11px] text-muted-foreground max-w-[26vw]">
+                — {activePath}
+              </span>
+            )}
+          </>
+        ) : activePath ? (
+          <span className="pointer-events-none truncate text-[11px] text-muted-foreground max-w-[42vw]">
+            {activePath}
+          </span>
+        ) : (
+          <span className="pointer-events-none text-[11px] text-muted-foreground/70">
+            Workspace
           </span>
         )}
       </div>

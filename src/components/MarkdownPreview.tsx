@@ -7,6 +7,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -18,8 +19,10 @@ import {
   Table2,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { editableHtmlToMarkdown, markdownToEditableHtml } from "@/lib/markdownRich";
+import { fileToNoteImageAsset, type NoteImageAsset } from "@/lib/noteFormat";
 
 export interface MarkdownPreviewHandle {
   setScrollRatio: (ratio: number) => void;
@@ -27,6 +30,9 @@ export interface MarkdownPreviewHandle {
 
 interface MarkdownPreviewProps {
   content: string;
+  supportsImages?: boolean;
+  noteAssets?: Record<string, NoteImageAsset>;
+  onAddNoteAsset?: (asset: NoteImageAsset) => string;
   onChange?: (nextMarkdown: string) => void;
   onScrollRatioChange?: (ratio: number) => void;
 }
@@ -63,13 +69,35 @@ function placeCaretInsideCell(cell: HTMLElement, selectAll = false) {
 }
 
 export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownPreviewProps>(
-  ({ content, onChange, onScrollRatioChange }, ref) => {
+  ({ content, supportsImages = false, noteAssets, onAddNoteAsset, onChange, onScrollRatioChange }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const editableRef = useRef<HTMLDivElement | null>(null);
+    const imageInputRef = useRef<HTMLInputElement | null>(null);
     const suppressScrollSyncRef = useRef(false);
     const lastEmittedRef = useRef<string | null>(null);
     const activeCellRef = useRef<HTMLTableCellElement | null>(null);
+    const selectedImgRef = useRef<HTMLImageElement | null>(null);
     const [inTable, setInTable] = useState(false);
+    const [hasSelectedImg, setHasSelectedImg] = useState(false);
+
+    const hydrateNoteImages = useCallback(
+      (root: HTMLElement) => {
+        if (!noteAssets) return;
+        for (const img of Array.from(root.querySelectorAll<HTMLImageElement>("img"))) {
+          const rawSrc = img.getAttribute("src") ?? "";
+          const existingId = img.getAttribute("data-note-asset");
+          const assetId =
+            existingId || (rawSrc.startsWith("note-img://") ? rawSrc.slice("note-img://".length) : null);
+          if (assetId && noteAssets[assetId]) {
+            img.setAttribute("data-note-asset", assetId);
+            if (img.getAttribute("src") !== noteAssets[assetId].dataUrl) {
+              img.setAttribute("src", noteAssets[assetId].dataUrl);
+            }
+          }
+        }
+      },
+      [noteAssets]
+    );
 
     useImperativeHandle(ref, () => ({
       setScrollRatio: (ratio: number) => {
@@ -90,14 +118,40 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
       const el = editableRef.current;
       if (!el) return;
       if (lastEmittedRef.current === content) {
+        hydrateNoteImages(el);
         return;
       }
       const nextHtml = markdownToEditableHtml(content);
       if (el.innerHTML !== nextHtml) {
         el.innerHTML = nextHtml;
       }
+      hydrateNoteImages(el);
       lastEmittedRef.current = content;
-    }, [content]);
+    }, [content, hydrateNoteImages]);
+
+    const clearSelectedImage = useCallback(() => {
+      if (selectedImgRef.current) {
+        selectedImgRef.current.removeAttribute("data-selected-img");
+        selectedImgRef.current = null;
+      }
+      setHasSelectedImg(false);
+    }, []);
+
+    const selectImageElement = useCallback(
+      (img: HTMLImageElement | null) => {
+        if (selectedImgRef.current && selectedImgRef.current !== img) {
+          selectedImgRef.current.removeAttribute("data-selected-img");
+        }
+        selectedImgRef.current = img;
+        if (img) {
+          img.setAttribute("data-selected-img", "true");
+          setHasSelectedImg(true);
+        } else {
+          setHasSelectedImg(false);
+        }
+      },
+      []
+    );
 
     const refreshActiveTableState = useCallback(() => {
       const cell = getActiveTableCell(editableRef.current);
@@ -114,6 +168,78 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
         onChange(md);
       }
     }, [content, onChange]);
+
+    const handleInsertImageAssets = useCallback(
+      async (files: File[]) => {
+        if (!supportsImages || !onAddNoteAsset || files.length === 0) return;
+        const el = editableRef.current;
+        if (!el) return;
+        el.focus();
+        for (const file of files) {
+          try {
+            const asset = await fileToNoteImageAsset(file);
+            const assetId = onAddNoteAsset(asset);
+            const p = document.createElement("p");
+            const img = document.createElement("img");
+            img.src = asset.dataUrl;
+            img.alt = asset.name.replace(/\.[^.]+$/, "");
+            img.setAttribute("data-note-asset", assetId);
+            p.appendChild(img);
+
+            const afterP = document.createElement("p");
+            afterP.innerHTML = "<br>";
+
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+              let topNode: Node | null = sel.anchorNode;
+              while (topNode && topNode.parentNode !== el) {
+                topNode = topNode.parentNode;
+              }
+              if (topNode && topNode.parentNode === el) {
+                el.insertBefore(p, topNode.nextSibling);
+                el.insertBefore(afterP, p.nextSibling);
+              } else {
+                el.appendChild(p);
+                el.appendChild(afterP);
+              }
+            } else {
+              el.appendChild(p);
+              el.appendChild(afterP);
+            }
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : String(err));
+          }
+        }
+        emitMarkdown();
+      },
+      [supportsImages, onAddNoteAsset, emitMarkdown]
+    );
+
+    const handleResizeSelectedImg = useCallback(
+      (width: string | null) => {
+        const img = selectedImgRef.current;
+        if (!img) return;
+        if (width) {
+          img.setAttribute("width", width);
+        } else {
+          img.removeAttribute("width");
+        }
+        emitMarkdown();
+      },
+      [emitMarkdown]
+    );
+
+    const handleRemoveSelectedImg = useCallback(() => {
+      const img = selectedImgRef.current;
+      if (!img) return;
+      const parent = img.parentElement;
+      img.remove();
+      if (parent && parent.tagName === "P" && !parent.textContent?.trim() && parent.children.length === 0) {
+        parent.remove();
+      }
+      clearSelectedImage();
+      emitMarkdown();
+    }, [clearSelectedImage, emitMarkdown]);
 
     const ensureCaretInEditor = useCallback(() => {
       const el = editableRef.current;
@@ -429,6 +555,21 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
     };
 
     const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+      if (supportsImages && onAddNoteAsset) {
+        const imgFiles: File[] = [];
+        for (const item of Array.from(e.clipboardData.items ?? [])) {
+          if (item.kind === "file" && item.type.startsWith("image/")) {
+            const f = item.getAsFile();
+            if (f) imgFiles.push(f);
+          }
+        }
+        if (imgFiles.length > 0) {
+          e.preventDefault();
+          void handleInsertImageAssets(imgFiles);
+          return;
+        }
+      }
+
       // Allow pasting Markdown/HTML syntax smoothly as rendered blocks or clean text
       const plain = e.clipboardData.getData("text/plain");
       const html = e.clipboardData.getData("text/html");
@@ -442,13 +583,24 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
       }
     };
 
+    const handleCanvasDrop = (e: React.DragEvent<HTMLDivElement>) => {
+      if (!supportsImages || !onAddNoteAsset) return;
+      const dropped = Array.from(e.dataTransfer.files ?? []).filter(
+        (f) => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(f.name)
+      );
+      if (dropped.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void handleInsertImageAssets(dropped);
+    };
+
     return (
       <div className="flex h-full w-full flex-col bg-background">
         {/* Subtle Notion-style WYSIWYG Formatting Bar */}
         <div
           role="toolbar"
           aria-label="Markdown formatting tools"
-          className="flex flex-wrap items-center gap-0.5 border-b border-border/70 bg-background/95 px-3 py-1 select-none"
+          className="flex h-9 shrink-0 flex-nowrap items-center gap-0.5 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2.5 select-none"
         >
           <FormatBtn label="Heading 1" onAction={() => runFormat("formatBlock", "H1")}>
             <Heading1 className="h-3.5 w-3.5" />
@@ -498,21 +650,73 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
           <FormatBtn label="Insert table" onAction={handleInsertTable}>
             <Table2 className="h-3.5 w-3.5" />
           </FormatBtn>
+          {supportsImages && onAddNoteAsset && (
+            <>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp,image/svg+xml"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  if (files.length > 0) {
+                    void handleInsertImageAssets(files);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <FormatBtn
+                label="Insert image (or paste / drop)"
+                onAction={() => imageInputRef.current?.click()}
+              >
+                <ImagePlus className="h-3.5 w-3.5 text-primary" />
+              </FormatBtn>
+            </>
+          )}
           <FormatBtn label="Divider" onAction={() => runFormat("insertHorizontalRule")}>
             <Minus className="h-3.5 w-3.5" />
           </FormatBtn>
 
-          <span className="ml-auto hidden sm:inline text-[11px] text-muted-foreground/75 px-1.5">
-            {inTable ? "Tab: next cell · Enter: next row" : "Click anywhere below to edit directly"}
-          </span>
+          {inTable && (
+            <span className="ml-auto hidden md:inline whitespace-nowrap text-[11px] text-muted-foreground px-1.5">
+              Tab: next cell · Enter: next row
+            </span>
+          )}
         </div>
+
+        {/* Contextual Image Size & Remove Bar */}
+        {hasSelectedImg && (
+          <div
+            role="toolbar"
+            aria-label="Image sizing actions"
+            className="flex h-9 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-border bg-card px-3 text-[11px] select-none"
+          >
+            <span className="mr-1 font-medium text-primary">Image:</span>
+            <TableActionBtn onAction={() => handleResizeSelectedImg("320")} icon={null}>
+              Small
+            </TableActionBtn>
+            <TableActionBtn onAction={() => handleResizeSelectedImg("560")} icon={null}>
+              Medium
+            </TableActionBtn>
+            <TableActionBtn onAction={() => handleResizeSelectedImg(null)} icon={null}>
+              Full width
+            </TableActionBtn>
+            <TableActionBtn
+              onAction={handleRemoveSelectedImg}
+              icon={<Trash2 className="h-3 w-3 text-destructive" />}
+            >
+              Remove
+            </TableActionBtn>
+          </div>
+        )}
 
         {/* Contextual Rich-Text Table Controls (visible when cursor is inside a table) */}
         {inTable && (
           <div
             role="toolbar"
             aria-label="Markdown table actions"
-            className="flex flex-wrap items-center gap-1 border-b border-border/70 bg-card/70 px-3 py-1 text-[11px] select-none"
+            className="flex h-9 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-border bg-card px-3 text-[11px] select-none"
           >
             <span className="mr-1 font-medium text-primary">Table:</span>
             <TableActionBtn onAction={() => handleAddTableRow()} icon={<Plus className="h-3 w-3" />}>
@@ -546,13 +750,15 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
         <div
           ref={containerRef}
           onScroll={handleScroll}
+          onDrop={handleCanvasDrop}
           onClick={(e) => {
             if (e.target === containerRef.current) {
+              clearSelectedImage();
               editableRef.current?.focus();
               refreshActiveTableState();
             }
           }}
-          className="flex-1 w-full overflow-y-auto bg-background px-6 py-7 sm:px-12 cursor-text"
+          className="flex-1 w-full overflow-y-auto bg-background px-6 py-7 sm:px-10 cursor-text"
         >
           <div
             ref={editableRef}
@@ -560,8 +766,20 @@ export const MarkdownPreview = React.forwardRef<MarkdownPreviewHandle, MarkdownP
             suppressContentEditableWarning
             role="textbox"
             aria-multiline="true"
-            aria-label="Editable document preview"
-            data-placeholder="Start typing here, use headings, lists, checkboxes, or paste Markdown..."
+            aria-label={supportsImages ? "Editable note with text and images" : "Editable document preview"}
+            data-placeholder={
+              supportsImages
+                ? "Start typing your note, paste screenshots (Ctrl+V), or click Insert image..."
+                : "Start typing here, use headings, lists, checkboxes, or paste Markdown..."
+            }
+            onClick={(e) => {
+              const target = e.target;
+              if (target instanceof HTMLImageElement) {
+                selectImageElement(target);
+              } else {
+                clearSelectedImage();
+              }
+            }}
             onInput={() => {
               emitMarkdown();
               refreshActiveTableState();

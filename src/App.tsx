@@ -28,6 +28,7 @@ import {
   openFilesDialog,
   parseTableData,
   readFileFast,
+  readImageDataUrl,
   registerWindowsDefaultApp,
   restoreSession,
   saveDraft,
@@ -37,6 +38,16 @@ import {
   setWindowsContextMenu,
   writeFileFast,
 } from "@/lib/tauri";
+import {
+  createEmptyNoteDocument,
+  extractNoteTextForTitle,
+  fileToNoteImageAsset,
+  generateNoteAssetId,
+  isNoteContentEmpty,
+  parseNoteDocument,
+  serializeNoteDocument,
+  type NoteImageAsset,
+} from "@/lib/noteFormat";
 import { generateId } from "@/lib/utils";
 import type {
   EditorFontFamily,
@@ -52,8 +63,9 @@ import type {
   WindowsIntegrationStatus,
 } from "@/types/editor";
 
-function deriveUntitledTitle(content: string, fallback: string): string {
-  const lines = content.split(/\r?\n/);
+function deriveUntitledTitle(content: string, fallback: string, fileType: FileType = "text"): string {
+  const sourceText = fileType === "note" ? extractNoteTextForTitle(content) : content;
+  const lines = sourceText.split(/\r?\n/);
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
@@ -70,18 +82,20 @@ function sanitizeFileName(title: string): string {
   return cleaned.length > 0 ? cleaned : "Untitled";
 }
 
-function makeUntitledTab(index: number): TabDocument {
+function makeUntitledTab(index: number, fileType: FileType = "text"): TabDocument {
   const fallback = `Untitled-${index}`;
+  const initialContent =
+    fileType === "note" ? serializeNoteDocument(createEmptyNoteDocument("")) : "";
   return {
     id: generateId(),
     filePath: null,
     title: fallback,
     untitledFallback: fallback,
-    content: "",
+    content: initialContent,
     savedContent: "",
     isDirty: false,
-    fileType: "text",
-    viewMode: "text",
+    fileType,
+    viewMode: defaultViewModeForType(fileType),
     sizeBytes: 0,
     cursorLine: 1,
     cursorCol: 1,
@@ -421,7 +435,7 @@ export function App() {
             id: rt.id,
             filePath: rt.filePath,
             title: isUntitled
-              ? deriveUntitledTitle(rt.content, fallbackTitle ?? rt.title)
+              ? deriveUntitledTitle(rt.content, fallbackTitle ?? rt.title, rt.fileType)
               : rt.title,
             untitledFallback: fallbackTitle,
             content: rt.content,
@@ -606,8 +620,56 @@ export function App() {
           setIsDraggingOver(false);
         } else if (event.payload.type === "drop") {
           setIsDraggingOver(false);
-          if (event.payload.paths.length > 0) {
-            openPaths(event.payload.paths);
+          const droppedPaths = event.payload.paths;
+          if (droppedPaths.length > 0) {
+            const currentActive = tabsRef.current.find((t) => t.id === activeTabIdRef.current);
+            const imageExts = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+            const imgPaths =
+              currentActive?.fileType === "note"
+                ? droppedPaths.filter((p) => imageExts.test(p))
+                : [];
+            const otherPaths = droppedPaths.filter((p) => !imgPaths.includes(p));
+            if (imgPaths.length > 0 && currentActive) {
+              (async () => {
+                for (const p of imgPaths) {
+                  try {
+                    const asset = await readImageDataUrl(p);
+                    const assetId = generateNoteAssetId();
+                    setTabs((prev) =>
+                      prev.map((t) => {
+                        if (t.id !== currentActive.id) return t;
+                        const doc = parseNoteDocument(t.content);
+                        const alt = asset.name.replace(/\.[^.]+$/, "");
+                        const mdLine = `![${alt}](note-img://${assetId})`;
+                        const nextMd = doc.markdown.trim()
+                          ? `${doc.markdown.trimEnd()}\n\n${mdLine}`
+                          : mdLine;
+                        const nextContent = serializeNoteDocument({
+                          ...doc,
+                          markdown: nextMd,
+                          images: { ...doc.images, [assetId]: asset },
+                        });
+                        return {
+                          ...t,
+                          content: nextContent,
+                          title:
+                            t.filePath === null
+                              ? deriveUntitledTitle(nextContent, t.untitledFallback ?? "Untitled-1", "note")
+                              : t.title,
+                          isDirty: true,
+                          sizeBytes: new TextEncoder().encode(nextContent).length,
+                        };
+                      })
+                    );
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : String(err));
+                  }
+                }
+              })();
+            }
+            if (otherPaths.length > 0) {
+              openPaths(otherPaths);
+            }
           }
         }
       })
@@ -656,11 +718,13 @@ export function App() {
           if (t.id !== tabId) return t;
           const dirty =
             t.filePath === null
-              ? nextContent.length > 0
+              ? t.fileType === "note"
+                ? !isNoteContentEmpty(nextContent)
+                : nextContent.length > 0
               : nextContent !== t.savedContent || t.missingOnDisk;
           const nextTitle =
             t.filePath === null
-              ? deriveUntitledTitle(nextContent, t.untitledFallback ?? "Untitled-1")
+              ? deriveUntitledTitle(nextContent, t.untitledFallback ?? "Untitled-1", t.fileType)
               : t.title;
           return {
             ...t,
@@ -674,6 +738,65 @@ export function App() {
       scheduleDraftCache(tabId, nextContent);
     },
     [scheduleDraftCache]
+  );
+
+  const handleNoteMarkdownChange = useCallback(
+    (tabId: string, nextMarkdown: string) => {
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== tabId) return t;
+          const currentDoc = parseNoteDocument(t.content);
+          const nextContent = serializeNoteDocument({
+            ...currentDoc,
+            markdown: nextMarkdown,
+          });
+          const byteSize = new TextEncoder().encode(nextContent).length;
+          const dirty =
+            t.filePath === null
+              ? !isNoteContentEmpty(nextContent)
+              : nextContent !== t.savedContent || t.missingOnDisk;
+          const nextTitle =
+            t.filePath === null
+              ? deriveUntitledTitle(nextContent, t.untitledFallback ?? "Untitled-1", "note")
+              : t.title;
+          scheduleDraftCache(tabId, nextContent);
+          return {
+            ...t,
+            title: nextTitle,
+            content: nextContent,
+            isDirty: dirty,
+            sizeBytes: byteSize,
+          };
+        })
+      );
+    },
+    [scheduleDraftCache]
+  );
+
+  const handleAddNoteAsset = useCallback(
+    (tabId: string, asset: NoteImageAsset): string => {
+      const assetId = generateNoteAssetId();
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== tabId) return t;
+          const doc = parseNoteDocument(t.content);
+          const nextContent = JSON.stringify({
+            format: "notawa-note",
+            version: 1,
+            markdown: doc.markdown,
+            images: { ...doc.images, [assetId]: asset },
+          });
+          return {
+            ...t,
+            content: nextContent,
+            isDirty: true,
+            sizeBytes: new TextEncoder().encode(nextContent).length,
+          };
+        })
+      );
+      return assetId;
+    },
+    []
   );
 
   const handleReorderTabs = useCallback(
@@ -699,6 +822,13 @@ export function App() {
     setTabs((prev) => [...prev, newTab]);
     setActiveTabId(newTab.id);
     announce(`Created ${newTab.title}`);
+  }, [announce]);
+
+  const handleNewNoteTab = useCallback(() => {
+    const newTab = makeUntitledTab(untitledCounterRef.current++, "note");
+    setTabs((prev) => [...prev, newTab]);
+    setActiveTabId(newTab.id);
+    announce(`Created ${newTab.title} (.note)`);
   }, [announce]);
 
   const handleOpenFiles = useCallback(async () => {
@@ -787,7 +917,8 @@ export function App() {
         const a = document.createElement("a");
         a.href = url;
         const safeName = sanitizeFileName(tab.title);
-        a.download = safeName.includes(".") ? safeName : `${safeName}.txt`;
+        const defaultExt = tab.fileType === "note" ? ".note" : ".txt";
+        a.download = safeName.includes(".") ? safeName : `${safeName}${defaultExt}`;
         a.click();
         URL.revokeObjectURL(url);
         setTabs((prev) =>
@@ -801,7 +932,12 @@ export function App() {
       }
 
       if (!tab.filePath || tab.missingOnDisk) {
-        const chosen = await saveFileDialog(tab.filePath ?? sanitizeFileName(tab.title));
+        const baseName = sanitizeFileName(tab.title);
+        const suggestedName =
+          tab.fileType === "note" && !baseName.toLowerCase().endsWith(".note")
+            ? `${baseName}.note`
+            : baseName;
+        const chosen = await saveFileDialog(tab.filePath ?? suggestedName);
         if (!chosen) return false;
         return saveTabToPath(tab, chosen);
       }
@@ -827,7 +963,12 @@ export function App() {
       if (!isTauriRuntime()) {
         return handleSaveTab(tab);
       }
-      const chosen = await saveFileDialog(tab.filePath ?? sanitizeFileName(tab.title));
+      const baseName = sanitizeFileName(tab.title);
+      const suggestedName =
+        tab.fileType === "note" && !baseName.toLowerCase().endsWith(".note")
+          ? `${baseName}.note`
+          : baseName;
+      const chosen = await saveFileDialog(tab.filePath ?? suggestedName);
       if (!chosen) return false;
       return saveTabToPath(tab, chosen);
     },
@@ -1054,15 +1195,22 @@ export function App() {
     (nextType: FileType) => {
       if (!activeTab) return;
       setTabs((prev) =>
-        prev.map((t) =>
-          t.id === activeTab.id
-            ? {
-                ...t,
-                fileType: nextType,
-                viewMode: defaultViewModeForType(nextType),
-              }
-            : t
-        )
+        prev.map((t) => {
+          if (t.id !== activeTab.id) return t;
+          let nextContent = t.content;
+          if (t.fileType !== "note" && nextType === "note") {
+            nextContent = serializeNoteDocument(createEmptyNoteDocument(t.content));
+          } else if (t.fileType === "note" && nextType !== "note") {
+            nextContent = parseNoteDocument(t.content).markdown;
+          }
+          return {
+            ...t,
+            content: nextContent,
+            fileType: nextType,
+            viewMode: defaultViewModeForType(nextType),
+            sizeBytes: new TextEncoder().encode(nextContent).length,
+          };
+        })
       );
     },
     [activeTab]
@@ -1114,7 +1262,10 @@ export function App() {
       if (!mod) return;
       const key = e.key.toLowerCase();
 
-      if (key === "n") {
+      if (key === "n" && e.shiftKey) {
+        e.preventDefault();
+        handleNewNoteTab();
+      } else if (key === "n") {
         e.preventDefault();
         handleNewTab();
       } else if (key === "o") {
@@ -1171,6 +1322,7 @@ export function App() {
   }, [
     activeTab,
     handleNewTab,
+    handleNewNoteTab,
     handleOpenFiles,
     handleSaveTab,
     handleSaveAsTab,
@@ -1211,7 +1363,14 @@ export function App() {
     : null;
 
   const isDualDocType =
-    activeTab?.fileType === "markdown" || activeTab?.fileType === "docx";
+    activeTab?.fileType === "markdown" ||
+    activeTab?.fileType === "docx" ||
+    activeTab?.fileType === "note";
+
+  const activeNoteDoc = useMemo(
+    () => (activeTab?.fileType === "note" ? parseNoteDocument(activeTab.content) : null),
+    [activeTab?.fileType, activeTab?.content]
+  );
 
   return (
     <TooltipProvider delayDuration={350}>
@@ -1252,6 +1411,25 @@ export function App() {
           setIsDraggingOver(false);
           const files = Array.from(e.dataTransfer.files);
           for (const file of files) {
+            const isImg =
+              file.type.startsWith("image/") ||
+              /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(file.name);
+            if (isImg && activeTab?.fileType === "note") {
+              try {
+                const asset = await fileToNoteImageAsset(file);
+                const assetId = handleAddNoteAsset(activeTab.id, asset);
+                const doc = parseNoteDocument(activeTab.content);
+                const alt = asset.name.replace(/\.[^.]+$/, "");
+                const mdLine = `![${alt}](note-img://${assetId})`;
+                handleNoteMarkdownChange(
+                  activeTab.id,
+                  doc.markdown.trim() ? `${doc.markdown.trimEnd()}\n\n${mdLine}` : mdLine
+                );
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : String(err));
+              }
+              continue;
+            }
             const content = await file.text();
             const ft = detectFileTypeFromName(file.name);
             const newTab: TabDocument = {
@@ -1318,6 +1496,7 @@ export function App() {
                   onSelectTab={setActiveTabId}
                   onCloseTab={handleRequestCloseTab}
                   onNewTab={handleNewTab}
+                  onNewNoteTab={handleNewNoteTab}
                   onOpenFiles={handleOpenFiles}
                   onCycleTheme={() =>
                     setTheme((prev) => {
@@ -1387,12 +1566,16 @@ export function App() {
                   <div className="h-full overflow-hidden">
                     <CodeEditor
                       ref={editorRef}
-                      value={activeTab.content}
+                      value={activeNoteDoc ? activeNoteDoc.markdown : activeTab.content}
                       fileType={activeTab.fileType}
                       resolvedTheme={resolvedTheme}
                       wordWrap={wordWrap}
                       showLineNumbers={showLineNumbers}
-                      onChange={(val) => handleContentChange(activeTab.id, val)}
+                      onChange={(val) =>
+                        activeTab.fileType === "note"
+                          ? handleNoteMarkdownChange(activeTab.id, val)
+                          : handleContentChange(activeTab.id, val)
+                      }
                       onCursorChange={(line, col) =>
                         setTabs((prev) =>
                           prev.map((t) =>
@@ -1408,8 +1591,19 @@ export function App() {
                   <div className="h-full overflow-hidden">
                     <MarkdownPreview
                       ref={previewRef}
-                      content={activeTab.content}
-                      onChange={(val) => handleContentChange(activeTab.id, val)}
+                      content={activeNoteDoc ? activeNoteDoc.markdown : activeTab.content}
+                      supportsImages={activeTab.fileType === "note"}
+                      noteAssets={activeNoteDoc?.images}
+                      onAddNoteAsset={
+                        activeTab.fileType === "note"
+                          ? (asset) => handleAddNoteAsset(activeTab.id, asset)
+                          : undefined
+                      }
+                      onChange={(val) =>
+                        activeTab.fileType === "note"
+                          ? handleNoteMarkdownChange(activeTab.id, val)
+                          : handleContentChange(activeTab.id, val)
+                      }
                       onScrollRatioChange={(ratio) => editorRef.current?.setScrollRatio(ratio)}
                     />
                   </div>
@@ -1417,8 +1611,19 @@ export function App() {
               ) : isDualDocType && activeTab.viewMode === "preview" ? (
                 <MarkdownPreview
                   ref={previewRef}
-                  content={activeTab.content}
-                  onChange={(val) => handleContentChange(activeTab.id, val)}
+                  content={activeNoteDoc ? activeNoteDoc.markdown : activeTab.content}
+                  supportsImages={activeTab.fileType === "note"}
+                  noteAssets={activeNoteDoc?.images}
+                  onAddNoteAsset={
+                    activeTab.fileType === "note"
+                      ? (asset) => handleAddNoteAsset(activeTab.id, asset)
+                      : undefined
+                  }
+                  onChange={(val) =>
+                    activeTab.fileType === "note"
+                      ? handleNoteMarkdownChange(activeTab.id, val)
+                      : handleContentChange(activeTab.id, val)
+                  }
                 />
               ) : activeTab.fileType === "html" && activeTab.viewMode === "split" ? (
                 <div className="grid h-full grid-cols-2 divide-x divide-border">
@@ -1529,12 +1734,16 @@ export function App() {
               ) : (
                 <CodeEditor
                   ref={editorRef}
-                  value={activeTab.content}
+                  value={activeNoteDoc ? activeNoteDoc.markdown : activeTab.content}
                   fileType={activeTab.fileType}
                   resolvedTheme={resolvedTheme}
                   wordWrap={wordWrap}
                   showLineNumbers={showLineNumbers}
-                  onChange={(val) => handleContentChange(activeTab.id, val)}
+                  onChange={(val) =>
+                    activeTab.fileType === "note"
+                      ? handleNoteMarkdownChange(activeTab.id, val)
+                      : handleContentChange(activeTab.id, val)
+                  }
                   onCursorChange={(line, col) =>
                     setTabs((prev) =>
                       prev.map((t) =>
@@ -1558,7 +1767,9 @@ export function App() {
         {isDraggingOver && (
           <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/90 border-2 border-dashed border-primary m-2 rounded-xl">
             <div className="rounded-lg bg-card px-5 py-3 shadow-lg border border-border text-xs font-medium text-foreground">
-              Drop files to open in Notawa
+              {activeTab?.fileType === "note"
+                ? "Drop images to embed into your .note, or files to open"
+                : "Drop files to open in Notawa"}
             </div>
           </div>
         )}

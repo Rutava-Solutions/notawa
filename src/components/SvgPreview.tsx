@@ -96,7 +96,7 @@ export const SvgPreview: React.FC<SvgPreviewProps> = ({ content, onJumpToCode })
   return (
     <div className="flex h-full flex-col bg-background">
       {/* SVG viewer controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5 select-none">
+      <div className="flex h-9 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-[var(--chrome)] px-3 select-none">
         <div className="flex items-center gap-1">
           <Button
             size="icon"

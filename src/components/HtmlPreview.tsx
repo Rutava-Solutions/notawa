@@ -58,7 +58,7 @@ export const HtmlPreview: React.FC<HtmlPreviewProps> = ({
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 py-1.5 text-xs select-none">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-[var(--chrome)] px-3 text-xs select-none">
         <div className="flex items-center gap-2">
           <span className="font-medium text-foreground/85">HTML Preview</span>
           <span className="hidden sm:inline text-[11px] text-muted-foreground">

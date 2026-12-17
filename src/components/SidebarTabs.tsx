@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Settings,
+  StickyNote,
   Sun,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ interface SidebarTabsProps {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onNewTab: () => void;
+  onNewNoteTab?: () => void;
   onOpenFiles: () => void;
   onCycleTheme: () => void;
   onReorderTabs: (fromId: string, toId: string, position: "before" | "after") => void;
@@ -56,6 +58,8 @@ function SidebarFileIcon({ fileType, active }: { fileType: FileType; active: boo
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
+    case "note":
+      return <StickyNote className={cls} />;
     default:
       return <FileText className={cls} />;
   }
@@ -79,6 +83,7 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
   onSelectTab,
   onCloseTab,
   onNewTab,
+  onNewNoteTab,
   onOpenFiles,
   onCycleTheme,
   onReorderTabs,
@@ -315,10 +320,10 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
               onKeyDown={(e) => handleTabKeyDown(e, idx, tab.id)}
               title={tab.filePath ?? tab.title}
               className={cn(
-                "notawa-row-enter group relative flex min-h-[32px] items-center gap-2 rounded-md border px-2 py-1 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "notawa-row-enter group relative flex min-h-[34px] items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 isActive
-                  ? "border-border/90 bg-secondary text-foreground font-medium shadow-2xs"
-                  : "border-transparent text-muted-foreground hover:bg-secondary/55 hover:text-foreground",
+                  ? "border-border/80 bg-background text-foreground font-medium shadow-2xs"
+                  : "border-transparent text-muted-foreground hover:bg-secondary/65 hover:text-foreground",
                 isDragged && "opacity-45 scale-[0.98]",
                 dropPos === "before" && "border-t-2 border-t-primary",
                 dropPos === "after" && "border-b-2 border-b-primary"
@@ -378,14 +383,32 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={onNewTab}
-          className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Add a page</span>
-        </button>
+        <div className="mt-1 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onNewTab}
+            className="flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add a page</span>
+          </button>
+          {onNewNoteTab && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onNewNoteTab}
+                  aria-label="New .note document"
+                  className="flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <StickyNote className="h-3.5 w-3.5 text-primary" />
+                  <span>.note</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">New rich note with text &amp; images (Ctrl+Shift+N)</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       {/* Notion-style Sidebar Footer */}

@@ -16,6 +16,7 @@ import {
   SaveAll,
   Search,
   Settings,
+  StickyNote,
   Sun,
   Table2,
   WrapText,
@@ -57,6 +58,8 @@ function DocBreadcrumbIcon({ fileType }: { fileType: FileType }) {
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
+    case "note":
+      return <StickyNote className={cls} />;
     default:
       return <FileText className={cls} />;
   }
@@ -84,8 +87,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 }) => {
   const showQuickToolbarActions = navLayout === "tabs" || !sidebarOpen;
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3 sm:px-4 select-none">
-      {/* Leading: Notion-style breadcrumb bar */}
+    <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-3 sm:px-4 select-none">
+      {/* Leading: Breadcrumb in sidebar mode, compact workspace controls in top-tabs mode */}
       <div className="flex items-center gap-2 min-w-0">
         {navLayout === "sidebar" && !sidebarOpen && (
           <Tooltip>
@@ -107,45 +110,63 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                variant="ghost"
-                size="icon"
+                variant="outline"
+                size="xs"
                 onClick={onOpenFiles}
                 aria-label="Open file"
+                className="gap-1.5 px-2.5"
               >
-                <FolderOpen className="h-3.5 w-3.5" />
+                <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="hidden sm:inline">Open</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>Open file (Ctrl+O)</TooltipContent>
           </Tooltip>
         )}
 
-        <nav
-          aria-label="Document breadcrumb"
-          className="flex items-center gap-1.5 min-w-0 text-xs"
-        >
-          <span className="hidden md:inline text-muted-foreground">Workspace</span>
-          <ChevronRight className="hidden md:inline h-3 w-3 shrink-0 text-muted-foreground/60" />
-          <div className="flex items-center gap-1.5 min-w-0 rounded-md px-1.5 py-0.5 hover:bg-secondary/50 transition-colors">
-            <DocBreadcrumbIcon fileType={fileType} />
-            <span className="truncate font-medium text-foreground max-w-[32vw] sm:max-w-[260px]">
-              {activeTitle}
-            </span>
+        {navLayout === "sidebar" ? (
+          <nav
+            aria-label="Document breadcrumb"
+            className="flex items-center gap-1.5 min-w-0 text-xs"
+          >
+            <span className="hidden md:inline text-muted-foreground">Workspace</span>
+            <ChevronRight className="hidden md:inline h-3 w-3 shrink-0 text-muted-foreground/60" />
+            <div className="flex items-center gap-1.5 min-w-0 rounded-md px-1.5 py-0.5 hover:bg-secondary/50 transition-colors">
+              <DocBreadcrumbIcon fileType={fileType} />
+              <span className="truncate font-medium text-foreground max-w-[32vw] sm:max-w-[260px]">
+                {activeTitle}
+              </span>
+            </div>
+            {isDirty ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10.5px] font-medium text-primary shrink-0">
+                Edited
+              </span>
+            ) : (
+              <span className="hidden sm:inline text-[11px] text-muted-foreground/70 shrink-0">
+                Saved
+              </span>
+            )}
+          </nav>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0 text-xs">
+            {isDirty ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary shrink-0">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
+                Edited
+              </span>
+            ) : (
+              <span className="hidden sm:inline text-[11px] text-muted-foreground/75 shrink-0">
+                Saved
+              </span>
+            )}
           </div>
-          {isDirty ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10.5px] font-medium text-primary shrink-0">
-              Edited
-            </span>
-          ) : (
-            <span className="hidden sm:inline text-[11px] text-muted-foreground/70 shrink-0">
-              Saved
-            </span>
-          )}
-        </nav>
+        )}
       </div>
 
       {/* Trailing: View modes + Save & Editor utilities */}
       <div className="flex items-center gap-2 shrink-0">
         {(fileType === "markdown" ||
+          fileType === "note" ||
           fileType === "docx" ||
           fileType === "svg" ||
           fileType === "html") && (
@@ -176,7 +197,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               active={viewMode === "preview"}
               onClick={() => onChangeViewMode("preview")}
               icon={<Eye className="h-3.5 w-3.5" />}
-              label={fileType === "svg" ? "Viewer" : "Preview"}
+              label={fileType === "svg" ? "Viewer" : fileType === "note" ? "Note" : "Preview"}
             />
           </div>
         )}

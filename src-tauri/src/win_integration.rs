@@ -11,8 +11,8 @@ pub struct WindowsIntegrationStatus {
 
 #[cfg(target_os = "windows")]
 const SUPPORTED_EXTS: &[&str] = &[
-    ".txt", ".log", ".md", ".markdown", ".csv", ".tsv", ".json", ".svg", ".xlsx", ".xls", ".docx",
-    ".doc",
+    ".txt", ".log", ".md", ".markdown", ".note", ".html", ".htm", ".csv", ".tsv", ".json", ".svg",
+    ".xlsx", ".xls", ".docx", ".doc",
 ];
 
 #[cfg(target_os = "windows")]
@@ -151,7 +151,7 @@ pub fn register_and_open_default_apps() -> Result<WindowsIntegrationStatus, Stri
     cap_key
         .set_value(
             "ApplicationDescription",
-            &"Lightweight file reader and dual-view editor for text, Markdown, CSV, JSON, SVG, Excel, and Word documents.",
+            &"Lightweight file reader and dual-view editor for text, Markdown, Notawa Notes, HTML, CSV, JSON, SVG, Excel, and Word documents.",
         )
         .map_err(|e| e.to_string())?;
 

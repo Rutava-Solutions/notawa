@@ -20,6 +20,9 @@ export function detectFileTypeFromName(name: string): FileType {
   if (lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".mdx")) {
     return "markdown";
   }
+  if (lower.endsWith(".note")) {
+    return "note";
+  }
   if (lower.endsWith(".html") || lower.endsWith(".htm")) {
     return "html";
   }
@@ -47,7 +50,8 @@ export function detectFileTypeFromName(name: string): FileType {
   return "text";
 }
 
-export function defaultViewModeForType(fileType: FileType): "text" | "split" | "table" {
+export function defaultViewModeForType(fileType: FileType): "text" | "preview" | "split" | "table" {
+  if (fileType === "note") return "preview";
   if (
     fileType === "markdown" ||
     fileType === "html" ||
@@ -72,6 +76,7 @@ export async function openFilesDialog(): Promise<string[] | null> {
           "log",
           "md",
           "markdown",
+          "note",
           "html",
           "htm",
           "csv",
@@ -88,8 +93,9 @@ export async function openFilesDialog(): Promise<string[] | null> {
           "xml",
         ],
       },
+      { name: "Notawa Notes", extensions: ["note"] },
       { name: "Spreadsheets & Data", extensions: ["xlsx", "xls", "ods", "csv", "tsv", "json"] },
-      { name: "Documents & Vector", extensions: ["docx", "doc", "md", "html", "htm", "txt", "svg"] },
+      { name: "Documents & Vector", extensions: ["note", "docx", "doc", "md", "html", "htm", "txt", "svg"] },
       { name: "All Files", extensions: ["*"] },
     ],
   });
@@ -99,21 +105,37 @@ export async function openFilesDialog(): Promise<string[] | null> {
 
 export async function saveFileDialog(defaultPath?: string | null): Promise<string | null> {
   if (!isTauriRuntime()) return null;
+  const isNoteDefault = defaultPath?.toLowerCase().endsWith(".note");
+  const filters = isNoteDefault
+    ? [
+        { name: "Notawa Note", extensions: ["note"] },
+        { name: "Markdown", extensions: ["md"] },
+        { name: "Word Document", extensions: ["docx"] },
+        { name: "All Files", extensions: ["*"] },
+      ]
+    : [
+        { name: "All Files", extensions: ["*"] },
+        { name: "Notawa Note", extensions: ["note"] },
+        { name: "Excel Workbook", extensions: ["xlsx"] },
+        { name: "Word Document", extensions: ["docx"] },
+        { name: "SVG Vector", extensions: ["svg"] },
+        { name: "Markdown", extensions: ["md"] },
+        { name: "HTML", extensions: ["html", "htm"] },
+        { name: "CSV", extensions: ["csv"] },
+        { name: "JSON", extensions: ["json"] },
+        { name: "Plain Text", extensions: ["txt"] },
+      ];
   const selected = await save({
     defaultPath: defaultPath ?? undefined,
-    filters: [
-      { name: "All Files", extensions: ["*"] },
-      { name: "Excel Workbook", extensions: ["xlsx"] },
-      { name: "Word Document", extensions: ["docx"] },
-      { name: "SVG Vector", extensions: ["svg"] },
-      { name: "Markdown", extensions: ["md"] },
-      { name: "HTML", extensions: ["html", "htm"] },
-      { name: "CSV", extensions: ["csv"] },
-      { name: "JSON", extensions: ["json"] },
-      { name: "Plain Text", extensions: ["txt"] },
-    ],
+    filters,
   });
   return selected;
+}
+
+export async function readImageDataUrl(
+  path: string
+): Promise<{ name: string; mime: string; dataUrl: string }> {
+  return invoke("read_image_data_url", { path });
 }
 
 export async function readFileFast(path: string): Promise<FileReadPayload> {

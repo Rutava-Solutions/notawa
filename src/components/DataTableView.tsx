@@ -627,7 +627,7 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
         <div
           role="tablist"
           aria-label="Excel worksheets"
-          className="flex items-center gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2.5 py-1 select-none"
+          className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2.5 select-none"
         >
           {tableData.sheetNames.map((sheetName, idx) => {
             const active = idx === (tableData.activeSheetIndex ?? 0);
@@ -667,7 +667,7 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
       {fileType === "json" && jsonPath.length > 0 && (
         <nav
           aria-label="JSON nested path"
-          className="flex items-center gap-1 overflow-x-auto border-b border-border bg-muted/45 px-3 py-1.5 text-xs select-none"
+          className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-3 text-xs select-none"
         >
           <Button
             size="xs"
@@ -712,7 +712,7 @@ export const DataTableView: React.FC<DataTableViewProps> = ({
       )}
 
       {/* Table sub-toolbar */}
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/30 px-3 py-1.5">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-[var(--chrome)] px-3">
         <div className="relative flex items-center max-w-xs flex-1">
           <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <input

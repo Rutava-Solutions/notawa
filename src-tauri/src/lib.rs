@@ -1,10 +1,12 @@
 mod file_ops;
+mod note;
 mod office;
 mod parser;
 mod session;
 mod win_integration;
 
 use file_ops::{is_tsv_path, read_file_sync, write_file_sync, FileReadPayload, FileWritePayload};
+use note::{read_image_data_url_sync, ImageDataUrlPayload};
 use parser::{
     add_excel_sheet_sync, format_json_sync, parse_csv_sync, parse_excel_sync, parse_json_sync,
     serialize_csv_sync, serialize_excel_sheet_sync, serialize_table_to_json_sync, JsonPathStep,
@@ -161,6 +163,13 @@ fn get_launch_files() -> Vec<String> {
 }
 
 #[tauri::command]
+async fn read_image_data_url(path: String) -> Result<ImageDataUrlPayload, String> {
+    tauri::async_runtime::spawn_blocking(move || read_image_data_url_sync(&path))
+        .await
+        .map_err(|e| format!("Image load task failed: {}", e))?
+}
+
+#[tauri::command]
 fn get_windows_integration_status() -> WindowsIntegrationStatus {
     get_integration_status()
 }
@@ -192,6 +201,7 @@ pub fn run() {
             save_session,
             restore_session,
             get_launch_files,
+            read_image_data_url,
             get_windows_integration_status,
             set_windows_context_menu,
             register_windows_default_app,

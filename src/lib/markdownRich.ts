@@ -17,8 +17,11 @@ function isSafeUrl(raw: string, allowDataImage = false): boolean {
   ) {
     return false;
   }
+  if (lower.startsWith("note-img://")) {
+    return allowDataImage && /^note-img:\/\/[a-zA-Z0-9._-]+$/i.test(trimmed);
+  }
   if (lower.startsWith("data:")) {
-    return allowDataImage && /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,/i.test(trimmed);
+    return allowDataImage && /^data:image\/(png|jpeg|jpg|gif|webp|avif|bmp|svg\+xml);base64,/i.test(trimmed);
   }
   return true;
 }
@@ -110,6 +113,7 @@ const SAFE_ATTRS = new Set([
   "checked",
   "disabled",
   "class",
+  "data-note-asset",
 ]);
 
 function sanitizeStyleString(raw: string): string {
@@ -658,7 +662,8 @@ function serializeInline(node: Node): string {
   if (tag === "br") return "\n";
   if (tag === "input") return "";
   if (tag === "img") {
-    const src = el.getAttribute("src") ?? "";
+    const assetId = el.getAttribute("data-note-asset");
+    const src = assetId ? `note-img://${assetId}` : el.getAttribute("src") ?? "";
     const alt = el.getAttribute("alt") ?? "";
     const width = el.getAttribute("width");
     const height = el.getAttribute("height");

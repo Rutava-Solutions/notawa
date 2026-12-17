@@ -6,6 +6,7 @@ import {
   FileText,
   Image as ImageIcon,
   Plus,
+  StickyNote,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,8 @@ function FileTypeIcon({ fileType, active }: { fileType: FileType; active: boolea
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
+    case "note":
+      return <StickyNote className={cls} />;
     default:
       return <FileText className={cls} />;
   }
@@ -100,7 +103,7 @@ export const TabBar: React.FC<TabBarProps> = ({
     <div
       role="tablist"
       aria-label="Open files"
-      className="notawa-panel-enter flex h-9 items-end gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2 pt-1 select-none"
+      className="notawa-panel-enter flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2.5 select-none"
     >
       {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTabId;
@@ -169,17 +172,17 @@ export const TabBar: React.FC<TabBarProps> = ({
             onKeyDown={(e) => handleTabKeyDown(e, idx, tab.id)}
             title={tab.filePath ?? tab.title}
             className={cn(
-              "notawa-row-enter group relative flex h-8 max-w-[210px] min-w-[110px] shrink-0 items-center gap-1.5 rounded-t-md px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              "notawa-row-enter group relative flex h-7.5 max-w-[210px] min-w-[116px] shrink-0 items-center gap-2 rounded-lg border px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
               isActive
-                ? "bg-background text-foreground border-x border-t border-border -mb-px pb-px"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground border border-transparent",
+                ? "border-border bg-background text-foreground shadow-2xs font-medium"
+                : "border-transparent text-muted-foreground hover:bg-secondary/75 hover:text-foreground",
               isDragged && "opacity-45 scale-[0.98]",
               dropPos === "before" && "border-l-2 border-l-primary",
               dropPos === "after" && "border-r-2 border-r-primary"
             )}
           >
             <FileTypeIcon fileType={tab.fileType} active={isActive} />
-            <span className="truncate font-medium">{tab.title}</span>
+            <span className="min-w-0 flex-1 truncate">{tab.title}</span>
 
             {tab.missingOnDisk && (
               <Tooltip>
@@ -190,7 +193,7 @@ export const TabBar: React.FC<TabBarProps> = ({
               </Tooltip>
             )}
 
-            <div className="ml-auto flex items-center pl-1">
+            <div className="flex h-5 w-5 shrink-0 items-center justify-center">
               {tab.isDirty && (
                 <span
                   aria-hidden="true"
@@ -205,8 +208,12 @@ export const TabBar: React.FC<TabBarProps> = ({
                   onCloseTab(tab.id);
                 }}
                 className={cn(
-                  "inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
-                  tab.isDirty ? "hidden group-hover:inline-flex" : "opacity-55 group-hover:opacity-100"
+                  "inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
+                  tab.isDirty
+                    ? "hidden group-hover:inline-flex"
+                    : isActive
+                      ? "opacity-65 hover:opacity-100"
+                      : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 )}
               >
                 <X className="h-3 w-3" />
@@ -222,12 +229,12 @@ export const TabBar: React.FC<TabBarProps> = ({
             type="button"
             onClick={onNewTab}
             aria-label="New untitled file"
-            className="mb-1 ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+            className="ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground hover:border-border/80 hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
         </TooltipTrigger>
-        <TooltipContent>New file (Ctrl+N)</TooltipContent>
+        <TooltipContent>New page (Ctrl+N)</TooltipContent>
       </Tooltip>
     </div>
   );

@@ -1,3 +1,4 @@
+use crate::note::{read_note_sync, write_note_sync};
 use crate::office::{
     read_docx_to_markdown_sync, read_excel_to_json_sync, write_docx_from_markdown_sync,
     write_excel_from_json_sync,
@@ -40,6 +41,7 @@ pub fn detect_file_type(path: &Path) -> String {
 
     match ext.as_str() {
         "md" | "markdown" | "mdx" => "markdown".to_string(),
+        "note" => "note".to_string(),
         "html" | "htm" => "html".to_string(),
         "csv" | "tsv" => "csv".to_string(),
         "json" | "jsonl" | "geojson" => "json".to_string(),
@@ -116,6 +118,18 @@ pub fn read_file_sync(path_str: &str) -> Result<FileReadPayload, String> {
         });
     }
 
+    if file_type == "note" {
+        let content = read_note_sync(path_str)?;
+        return Ok(FileReadPayload {
+            path: path_str.to_string(),
+            name,
+            content,
+            size_bytes,
+            modified_ms: modified_time_ms(&meta),
+            file_type,
+        });
+    }
+
     let mut file = fs::File::open(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => format!("Permission denied opening: {}", path_str),
         _ => format!("Failed to open '{}': {}", path_str, e),
@@ -170,6 +184,8 @@ pub fn write_file_sync(path_str: &str, content: &str) -> Result<FileWritePayload
         write_excel_from_json_sync(path_str, content)?;
     } else if file_type == "docx" {
         write_docx_from_markdown_sync(path_str, content)?;
+    } else if file_type == "note" {
+        write_note_sync(path_str, content)?;
     } else {
         fs::write(path, content.as_bytes()).map_err(|e| match e.kind() {
             std::io::ErrorKind::PermissionDenied => {
@@ -204,6 +220,7 @@ mod tests {
     #[test]
     fn detects_supported_file_types() {
         assert_eq!(detect_file_type(Path::new("README.md")), "markdown");
+        assert_eq!(detect_file_type(Path::new("ideas.note")), "note");
         assert_eq!(detect_file_type(Path::new("index.html")), "html");
         assert_eq!(detect_file_type(Path::new("data.CSV")), "csv");
         assert_eq!(detect_file_type(Path::new("config.json")), "json");

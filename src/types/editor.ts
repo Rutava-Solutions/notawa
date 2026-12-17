@@ -1,6 +1,7 @@
 export type FileType =
   | "text"
   | "markdown"
+  | "note"
   | "html"
   | "csv"
   | "json"

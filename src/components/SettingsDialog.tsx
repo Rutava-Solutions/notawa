@@ -200,6 +200,7 @@ const SHORTCUT_GROUPS: Array<{
     group: "Files & Window",
     items: [
       { action: "New file", keys: ["Ctrl", "N"] },
+      { action: "New .note (text & images)", keys: ["Ctrl", "Shift", "N"] },
       { action: "Open files", keys: ["Ctrl", "O"] },
       { action: "Save / Save As", keys: ["Ctrl", "S / Shift+S"] },
       { action: "Open Settings", keys: ["Ctrl", ","] },
@@ -230,6 +231,7 @@ const SUPPORTED_EXTENSIONS = [
   ".log",
   ".md",
   ".markdown",
+  ".note",
   ".html",
   ".htm",
   ".csv",
@@ -297,7 +299,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl overflow-hidden p-0">
-        <div className="flex max-h-[84vh] min-h-[480px] flex-col md:flex-row">
+        <div className="flex max-h-[86vh] h-[600px] flex-col md:flex-row">
           {/* Left Settings Sidebar */}
           <aside className="flex w-full shrink-0 flex-col justify-between border-b border-border bg-[var(--chrome)] p-3 md:w-56 md:border-r md:border-b-0">
             <div className="space-y-3">
@@ -363,22 +365,22 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
             <div className="hidden md:flex items-center justify-between border-t border-border/80 px-2 pt-3 text-[11px] text-muted-foreground">
               <span>Offline Local Core</span>
-              <span className="font-mono">Freeware</span>
+              <span>Freeware</span>
             </div>
           </aside>
 
           {/* Right Settings Panel */}
-          <div className="flex-1 overflow-y-auto bg-background p-6 pr-10">
-            <div className="mb-5 border-b border-border pb-3.5">
+          <div className="flex-1 overflow-y-auto bg-background p-5 pr-8 sm:p-6 sm:pr-10">
+            <div className="mb-4 border-b border-border pb-3">
               <h2 className="text-base font-semibold text-foreground">{currentMeta.label}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{currentMeta.description}</p>
             </div>
 
             {activeSection === "appearance" && (
-              <div className="notawa-panel-enter space-y-6">
-                <section className="space-y-3">
+              <div className="notawa-panel-enter space-y-5">
+                <section className="space-y-2.5">
                   <div className="text-xs font-semibold text-foreground">Workspace theme</div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {THEME_OPTIONS.map((opt) => {
                       const active = theme === opt.value;
                       const isSystem = opt.value === "system";
@@ -397,7 +399,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         >
                           {/* Miniature Skeleton Preview */}
                           <div
-                            className="relative h-16 w-full overflow-hidden border-b border-border/60 p-1.5"
+                            className="relative h-13 w-full overflow-hidden border-b border-border/60 p-1.5"
                             style={{
                               background: isSystem
                                 ? "linear-gradient(120deg, #09090b 52%, #ffffff 52%)"

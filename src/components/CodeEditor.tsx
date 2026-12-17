@@ -216,7 +216,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         exts.push(EditorView.lineWrapping);
       }
 
-      if (fileType === "markdown" || fileType === "docx") {
+      if (fileType === "markdown" || fileType === "docx" || fileType === "note") {
         exts.push(markdown());
       } else if (fileType === "json" || fileType === "excel") {
         exts.push(json());
