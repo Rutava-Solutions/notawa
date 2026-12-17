@@ -40,6 +40,7 @@ pub fn detect_file_type(path: &Path) -> String {
 
     match ext.as_str() {
         "md" | "markdown" | "mdx" => "markdown".to_string(),
+        "html" | "htm" => "html".to_string(),
         "csv" | "tsv" => "csv".to_string(),
         "json" | "jsonl" | "geojson" => "json".to_string(),
         "svg" => "svg".to_string(),
@@ -203,6 +204,7 @@ mod tests {
     #[test]
     fn detects_supported_file_types() {
         assert_eq!(detect_file_type(Path::new("README.md")), "markdown");
+        assert_eq!(detect_file_type(Path::new("index.html")), "html");
         assert_eq!(detect_file_type(Path::new("data.CSV")), "csv");
         assert_eq!(detect_file_type(Path::new("config.json")), "json");
         assert_eq!(detect_file_type(Path::new("icon.svg")), "svg");

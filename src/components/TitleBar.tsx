@@ -4,12 +4,14 @@ import { Copy, Minus, PanelLeftClose, PanelLeftOpen, Square, X } from "lucide-re
 import notawaLogo from "@/assets/notawa-logo.png";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isTauriRuntime } from "@/lib/tauri";
+import type { NavLayout } from "@/types/editor";
 import { cn } from "@/lib/utils";
 
 interface TitleBarProps {
   activeTitle: string;
   activePath: string | null;
   isDirty: boolean;
+  navLayout: NavLayout;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
 }
@@ -18,6 +20,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   activeTitle,
   activePath,
   isDirty,
+  navLayout,
   sidebarOpen,
   onToggleSidebar,
 }) => {
@@ -58,33 +61,22 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     };
   }, [inTauri]);
 
-  const handleDragMouseDown = (e: React.MouseEvent<HTMLElement>) => {
-    if (!inTauri || e.button !== 0) return;
-    if ((e.target as HTMLElement).closest("button, a, input, select")) return;
-    if (e.detail === 2) {
-      getCurrentWindow().toggleMaximize().catch(() => {});
-    } else {
-      getCurrentWindow().startDragging().catch(() => {});
-    }
-  };
-
   return (
     <div
       data-tauri-drag-region
-      onMouseDown={handleDragMouseDown}
       className="flex h-[38px] shrink-0 items-center justify-between border-b border-border bg-[var(--chrome)] pl-2.5 pr-0 select-none"
     >
       {/* Left: Branded Notawa mark + Notion sidebar toggle */}
-      <div className="flex items-center gap-2 min-w-0">
+      <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
         <div
           data-tauri-drag-region
-          className="flex items-center gap-2 pr-1"
+          className="pointer-events-none flex items-center gap-2 pr-1"
         >
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-primary/30 bg-background/80 shadow-xs">
             <img
               src={notawaLogo}
               alt="Notawa logo"
-              className="h-4 w-4 object-contain pointer-events-none"
+              className="h-4 w-4 object-contain"
               draggable={false}
             />
           </div>
@@ -93,51 +85,47 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           </span>
         </div>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              aria-label={sidebarOpen ? "Collapse left sidebar" : "Expand left sidebar"}
-              aria-expanded={sidebarOpen}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
-            >
-              {sidebarOpen ? (
-                <PanelLeftClose className="h-3.5 w-3.5" />
-              ) : (
-                <PanelLeftOpen className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {sidebarOpen ? "Hide sidebar (Ctrl+B)" : "Show sidebar (Ctrl+B)"}
-          </TooltipContent>
-        </Tooltip>
+        {navLayout === "sidebar" && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                aria-label={sidebarOpen ? "Collapse left sidebar" : "Expand left sidebar"}
+                aria-expanded={sidebarOpen}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              >
+                {sidebarOpen ? (
+                  <PanelLeftClose className="h-3.5 w-3.5" />
+                ) : (
+                  <PanelLeftOpen className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {sidebarOpen ? "Hide sidebar (Ctrl+B)" : "Show sidebar (Ctrl+B)"}
+            </TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       {/* Center: Draggable window caption showing active document */}
       <div
         data-tauri-drag-region
-        className="hidden sm:flex items-center justify-center gap-1.5 px-4 min-w-0 max-w-[46vw]"
+        className="hidden sm:flex flex-1 items-center justify-center gap-1.5 px-4 min-w-0"
         title={activePath ?? activeTitle}
       >
         {isDirty && (
           <span
             aria-label="Unsaved changes"
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+            className="pointer-events-none h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
           />
         )}
-        <span
-          data-tauri-drag-region
-          className="truncate text-xs font-medium text-foreground/85"
-        >
+        <span className="pointer-events-none truncate text-xs font-medium text-foreground/85 max-w-[32vw]">
           {activeTitle}
         </span>
         {activePath && (
-          <span
-            data-tauri-drag-region
-            className="hidden lg:inline truncate text-[11px] text-muted-foreground"
-          >
+          <span className="pointer-events-none hidden lg:inline truncate text-[11px] text-muted-foreground max-w-[26vw]">
             — {activePath}
           </span>
         )}

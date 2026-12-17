@@ -1,6 +1,7 @@
 export type FileType =
   | "text"
   | "markdown"
+  | "html"
   | "csv"
   | "json"
   | "svg"
@@ -11,10 +12,17 @@ export type ViewMode = "text" | "preview" | "split" | "table";
 
 export type ThemePreference = "dark" | "obsidian" | "monokai" | "light" | "system";
 
+export type NavLayout = "sidebar" | "tabs";
+
+export type EditorFontFamily = "mono" | "cascadia" | "sans";
+
+export type EditorLineHeight = "compact" | "comfortable" | "relaxed";
+
 export interface TabDocument {
   id: string;
   filePath: string | null;
   title: string;
+  untitledFallback?: string;
   content: string;
   savedContent: string;
   isDirty: boolean;
@@ -91,6 +99,11 @@ export interface PersistedSession {
   highContrast: boolean;
   reducedMotion: boolean;
   setupCompleted: boolean;
+  navLayout?: NavLayout;
+  editorFontFamily?: EditorFontFamily;
+  editorLineHeight?: EditorLineHeight;
+  showLineNumbers?: boolean;
+  showStatusBar?: boolean;
   tabs: SessionTabMeta[];
 }
 
@@ -118,6 +131,11 @@ export interface RestoredSession {
   highContrast: boolean;
   reducedMotion: boolean;
   setupCompleted: boolean;
+  navLayout?: NavLayout;
+  editorFontFamily?: EditorFontFamily;
+  editorLineHeight?: EditorLineHeight;
+  showLineNumbers?: boolean;
+  showStatusBar?: boolean;
   tabs: RestoredTab[];
   warnings: string[];
 }

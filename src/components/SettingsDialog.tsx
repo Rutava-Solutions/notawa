@@ -20,7 +20,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import notawaLogo from "@/assets/notawa-logo.png";
-import type { ThemePreference, WindowsIntegrationStatus } from "@/types/editor";
+import type {
+  EditorFontFamily,
+  EditorLineHeight,
+  NavLayout,
+  ThemePreference,
+  WindowsIntegrationStatus,
+} from "@/types/editor";
 import { cn } from "@/lib/utils";
 
 interface SettingsDialogProps {
@@ -32,12 +38,23 @@ interface SettingsDialogProps {
   onWordWrapChange: (value: boolean) => void;
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
+  navLayout: NavLayout;
+  onNavLayoutChange: (layout: NavLayout) => void;
   fontSize: number;
   onFontSizeChange: (size: number) => void;
+  editorFontFamily: EditorFontFamily;
+  onEditorFontFamilyChange: (family: EditorFontFamily) => void;
+  editorLineHeight: EditorLineHeight;
+  onEditorLineHeightChange: (height: EditorLineHeight) => void;
+  showLineNumbers: boolean;
+  onShowLineNumbersChange: (value: boolean) => void;
+  showStatusBar: boolean;
+  onShowStatusBarChange: (value: boolean) => void;
   highContrast: boolean;
   onHighContrastChange: (value: boolean) => void;
   reducedMotion: boolean;
   onReducedMotionChange: (value: boolean) => void;
+  setupCompleted: boolean;
   winStatus: WindowsIntegrationStatus;
   onToggleContextMenu: (enabled: boolean) => Promise<void>;
   onRegisterDefaultApp: () => Promise<void>;
@@ -93,20 +110,86 @@ const THEME_OPTIONS: Array<{
   value: ThemePreference;
   label: string;
   bg: string;
+  chrome: string;
+  border: string;
   accent: string;
   fg: string;
+  muted: string;
 }> = [
-  { value: "dark", label: "Dark", bg: "#000000", accent: "#e2b86b", fg: "#f4f4f5" },
-  { value: "obsidian", label: "Obsidian", bg: "#090b10", accent: "#60a5fa", fg: "#eef2ff" },
-  { value: "monokai", label: "Monokai", bg: "#181615", accent: "#f59e0b", fg: "#fafaf9" },
-  { value: "light", label: "Light", bg: "#ffffff", accent: "#18181b", fg: "#111113" },
+  {
+    value: "dark",
+    label: "Dark",
+    bg: "#000000",
+    chrome: "#0a0a0c",
+    border: "#1f1f24",
+    accent: "#e2b86b",
+    fg: "#f4f4f5",
+    muted: "#52525b",
+  },
+  {
+    value: "obsidian",
+    label: "Obsidian",
+    bg: "#090b10",
+    chrome: "#0f131c",
+    border: "#222938",
+    accent: "#60a5fa",
+    fg: "#eef2ff",
+    muted: "#475569",
+  },
+  {
+    value: "monokai",
+    label: "Monokai",
+    bg: "#181615",
+    chrome: "#211d1b",
+    border: "#36302c",
+    accent: "#f59e0b",
+    fg: "#fafaf9",
+    muted: "#78716c",
+  },
+  {
+    value: "light",
+    label: "Light",
+    bg: "#ffffff",
+    chrome: "#f4f4f6",
+    border: "#e4e4e7",
+    accent: "#18181b",
+    fg: "#111113",
+    muted: "#a1a1aa",
+  },
   {
     value: "system",
     label: "System",
-    bg: "linear-gradient(135deg,#09090b 50%,#ffffff 50%)",
+    bg: "#09090b",
+    chrome: "#141417",
+    border: "#27272a",
     accent: "#e2b86b",
-    fg: "#a1a1aa",
+    fg: "#f4f4f5",
+    muted: "#71717a",
   },
+];
+
+const FONT_FAMILY_OPTIONS: Array<{ value: EditorFontFamily; label: string; sampleFont: string }> = [
+  {
+    value: "mono",
+    label: "JetBrains Mono",
+    sampleFont: "var(--font-mono)",
+  },
+  {
+    value: "cascadia",
+    label: "Cascadia Code",
+    sampleFont: "'Cascadia Code', Consolas, monospace",
+  },
+  {
+    value: "sans",
+    label: "Clean Sans",
+    sampleFont: "var(--font-sans)",
+  },
+];
+
+const LINE_HEIGHT_OPTIONS: Array<{ value: EditorLineHeight; label: string; ratio: string }> = [
+  { value: "compact", label: "Compact", ratio: "1.45" },
+  { value: "comfortable", label: "Comfortable", ratio: "1.62" },
+  { value: "relaxed", label: "Relaxed", ratio: "1.85" },
 ];
 
 const SHORTCUT_GROUPS: Array<{
@@ -126,6 +209,7 @@ const SHORTCUT_GROUPS: Array<{
     group: "Tabs & Layout",
     items: [
       { action: "Toggle sidebar", keys: ["Ctrl", "B"] },
+      { action: "Reorder tabs (drag or keys)", keys: ["Alt", "Shift", "Arrows"] },
       { action: "Next / Previous tab", keys: ["Ctrl", "Tab"] },
       { action: "Jump to tab 1–9", keys: ["Ctrl", "1–9"] },
       { action: "Close active tab", keys: ["Ctrl", "W"] },
@@ -146,6 +230,8 @@ const SUPPORTED_EXTENSIONS = [
   ".log",
   ".md",
   ".markdown",
+  ".html",
+  ".htm",
   ".csv",
   ".tsv",
   ".json",
@@ -165,12 +251,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onWordWrapChange,
   theme,
   onThemeChange,
+  navLayout,
+  onNavLayoutChange,
   fontSize,
   onFontSizeChange,
+  editorFontFamily,
+  onEditorFontFamilyChange,
+  editorLineHeight,
+  onEditorLineHeightChange,
+  showLineNumbers,
+  onShowLineNumbersChange,
+  showStatusBar,
+  onShowStatusBarChange,
   highContrast,
   onHighContrastChange,
   reducedMotion,
   onReducedMotionChange,
+  setupCompleted,
   winStatus,
   onToggleContextMenu,
   onRegisterDefaultApp,
@@ -278,12 +375,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </div>
 
             {activeSection === "appearance" && (
-              <div className="space-y-6">
+              <div className="notawa-panel-enter space-y-6">
                 <section className="space-y-3">
                   <div className="text-xs font-semibold text-foreground">Workspace theme</div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {THEME_OPTIONS.map((opt) => {
                       const active = theme === opt.value;
+                      const isSystem = opt.value === "system";
                       return (
                         <button
                           key={opt.value}
@@ -291,26 +389,175 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                           onClick={() => onThemeChange(opt.value)}
                           aria-pressed={active}
                           className={cn(
-                            "group relative flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
+                            "group relative flex flex-col overflow-hidden rounded-lg border text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
                             active
-                              ? "border-primary bg-secondary/70 text-foreground"
-                              : "border-border bg-card/40 text-muted-foreground hover:bg-secondary/35 hover:text-foreground"
+                              ? "border-primary bg-secondary/70 text-foreground shadow-xs"
+                              : "border-border bg-card/40 text-muted-foreground hover:border-border/90 hover:bg-secondary/35 hover:text-foreground"
                           )}
                         >
-                          <span
-                            className="relative h-6 w-6 shrink-0 rounded-md border border-border/80 shadow-2xs"
-                            style={{ background: opt.bg }}
+                          {/* Miniature Skeleton Preview */}
+                          <div
+                            className="relative h-16 w-full overflow-hidden border-b border-border/60 p-1.5"
+                            style={{
+                              background: isSystem
+                                ? "linear-gradient(120deg, #09090b 52%, #ffffff 52%)"
+                                : opt.bg,
+                            }}
                           >
-                            <span
-                              className="absolute right-1 bottom-1 h-2 w-2 rounded-full"
-                              style={{ background: opt.accent }}
-                            />
-                          </span>
-                          <span className="text-xs font-medium">{opt.label}</span>
-                          {active && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
+                            {/* Mini Titlebar */}
+                            <div
+                              className="mb-1 flex h-2.5 items-center justify-between rounded-xs px-1"
+                              style={{
+                                background: isSystem ? "rgba(128,128,136,0.22)" : opt.chrome,
+                                border: `1px solid ${isSystem ? "rgba(128,128,136,0.28)" : opt.border}`,
+                              }}
+                            >
+                              <div className="flex items-center gap-0.5">
+                                <span
+                                  className="h-1 w-1 rounded-full"
+                                  style={{ background: opt.accent }}
+                                />
+                                <span
+                                  className="h-1 w-4 rounded-full opacity-55"
+                                  style={{ background: opt.muted }}
+                                />
+                              </div>
+                              <div className="flex gap-0.5">
+                                <span
+                                  className="h-1 w-1 rounded-full opacity-50"
+                                  style={{ background: opt.muted }}
+                                />
+                                <span
+                                  className="h-1 w-1 rounded-full opacity-50"
+                                  style={{ background: opt.muted }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Mini Workspace Body */}
+                            <div className="flex h-[calc(100%-0.85rem)] gap-1">
+                              <div
+                                className="flex w-7 shrink-0 flex-col gap-1 rounded-xs p-1"
+                                style={{
+                                  background: isSystem ? "rgba(20,20,24,0.85)" : opt.chrome,
+                                  border: `1px solid ${isSystem ? "rgba(128,128,136,0.25)" : opt.border}`,
+                                }}
+                              >
+                                <span
+                                  className="h-1 w-full rounded-full"
+                                  style={{ background: opt.accent }}
+                                />
+                                <span
+                                  className="h-1 w-4/5 rounded-full opacity-45"
+                                  style={{ background: opt.muted }}
+                                />
+                                <span
+                                  className="h-1 w-3/4 rounded-full opacity-35"
+                                  style={{ background: opt.muted }}
+                                />
+                              </div>
+                              <div className="flex flex-1 flex-col justify-center gap-1 rounded-xs px-1.5 py-0.5">
+                                <span
+                                  className="h-1.5 w-3/5 rounded-full"
+                                  style={{ background: isSystem ? "#e4e4e7" : opt.fg }}
+                                />
+                                <span
+                                  className="h-1 w-4/5 rounded-full opacity-70"
+                                  style={{ background: opt.accent }}
+                                />
+                                <span
+                                  className="h-1 w-2/3 rounded-full opacity-45"
+                                  style={{ background: opt.muted }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Card Footer Label */}
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+                            <span className="text-xs font-medium">{opt.label}</span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                          </div>
                         </button>
                       );
                     })}
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <div className="text-xs font-semibold text-foreground">Navigation layout</div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      aria-pressed={navLayout === "sidebar"}
+                      onClick={() => onNavLayoutChange("sidebar")}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg border p-3 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
+                        navLayout === "sidebar"
+                          ? "border-primary bg-secondary/70 text-foreground"
+                          : "border-border bg-card/30 text-muted-foreground hover:bg-secondary/35 hover:text-foreground"
+                      )}
+                    >
+                      {/* Mini Sidebar Skeleton */}
+                      <div className="flex h-10 w-14 shrink-0 overflow-hidden rounded border border-border bg-background p-1 gap-1">
+                        <div className="flex w-4 flex-col gap-0.5 rounded-xs bg-[var(--chrome)] p-0.5">
+                          <span className="h-1 w-full rounded-full bg-primary" />
+                          <span className="h-1 w-full rounded-full bg-muted-foreground/40" />
+                          <span className="h-1 w-2/3 rounded-full bg-muted-foreground/30" />
+                        </div>
+                        <div className="flex-1 space-y-1 p-0.5">
+                          <span className="block h-1 w-full rounded-full bg-foreground/70" />
+                          <span className="block h-1 w-3/4 rounded-full bg-muted-foreground/40" />
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-foreground">Sidebar view</span>
+                          {navLayout === "sidebar" && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">
+                          Open tabs grouped vertically on the left.
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed={navLayout === "tabs"}
+                      onClick={() => onNavLayoutChange("tabs")}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg border p-3 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
+                        navLayout === "tabs"
+                          ? "border-primary bg-secondary/70 text-foreground"
+                          : "border-border bg-card/30 text-muted-foreground hover:bg-secondary/35 hover:text-foreground"
+                      )}
+                    >
+                      {/* Mini Top Tab Bar Skeleton */}
+                      <div className="flex h-10 w-14 shrink-0 flex-col overflow-hidden rounded border border-border bg-background p-1 gap-1">
+                        <div className="flex h-2.5 items-center gap-0.5 rounded-xs bg-[var(--chrome)] px-0.5">
+                          <span className="h-1.5 w-4 rounded-xs bg-primary/85" />
+                          <span className="h-1.5 w-4 rounded-xs bg-muted-foreground/35" />
+                          <span className="h-1.5 w-2 rounded-xs bg-muted-foreground/25" />
+                        </div>
+                        <div className="flex-1 space-y-1 p-0.5">
+                          <span className="block h-1 w-full rounded-full bg-foreground/70" />
+                          <span className="block h-1 w-4/5 rounded-full bg-muted-foreground/40" />
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-foreground">Tab bar view</span>
+                          {navLayout === "tabs" && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">
+                          Classic horizontal tab strip across the top.
+                        </p>
+                      </div>
+                    </button>
                   </div>
                 </section>
 
@@ -346,11 +593,106 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       </Button>
                     </div>
                   </div>
-                  <div className="p-4">
-                    <div className="text-[11px] text-muted-foreground mb-1.5">Live scale sample</div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-foreground">Editor typeface</div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Choose monospace coding typography or clean sans-serif writing.
+                      </p>
+                    </div>
                     <div
-                      style={{ fontSize: `${fontSize}px` }}
-                      className="rounded-md border border-border bg-background px-3 py-2 font-mono text-foreground truncate"
+                      role="group"
+                      aria-label="Editor typeface"
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-0.5"
+                    >
+                      {FONT_FAMILY_OPTIONS.map((f) => (
+                        <button
+                          key={f.value}
+                          type="button"
+                          aria-pressed={editorFontFamily === f.value}
+                          onClick={() => onEditorFontFamilyChange(f.value)}
+                          className={cn(
+                            "rounded px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                            editorFontFamily === f.value
+                              ? "bg-secondary text-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-foreground">Line spacing</div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Adjust vertical breathing room between editor lines.
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label="Line spacing"
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-0.5"
+                    >
+                      {LINE_HEIGHT_OPTIONS.map((lh) => (
+                        <button
+                          key={lh.value}
+                          type="button"
+                          aria-pressed={editorLineHeight === lh.value}
+                          onClick={() => onEditorLineHeightChange(lh.value)}
+                          className={cn(
+                            "rounded px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                            editorLineHeight === lh.value
+                              ? "bg-secondary text-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {lh.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="flex items-center justify-between gap-4 p-4 cursor-pointer">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-medium text-foreground">
+                        Show editor line numbers
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Display line numbers and fold gutter alongside editor content.
+                      </p>
+                    </div>
+                    <Switch checked={showLineNumbers} onCheckedChange={onShowLineNumbersChange} />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-4 p-4 cursor-pointer">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-medium text-foreground">
+                        Show bottom status bar
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Show cursor position, encoding, file size, and quick format switcher.
+                      </p>
+                    </div>
+                    <Switch checked={showStatusBar} onCheckedChange={onShowStatusBarChange} />
+                  </label>
+
+                  <div className="p-4">
+                    <div className="text-[11px] text-muted-foreground mb-1.5">Live typography sample</div>
+                    <div
+                      style={{
+                        fontSize: `${fontSize}px`,
+                        fontFamily:
+                          FONT_FAMILY_OPTIONS.find((f) => f.value === editorFontFamily)
+                            ?.sampleFont ?? "var(--font-mono)",
+                        lineHeight:
+                          LINE_HEIGHT_OPTIONS.find((l) => l.value === editorLineHeight)?.ratio ??
+                          "1.62",
+                      }}
+                      className="rounded-md border border-border bg-background px-3 py-2 text-foreground truncate"
                     >
                       const notawa = &quot;fast, offline &amp; readable&quot;;
                     </div>
@@ -478,25 +820,29 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </Button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 p-4">
-                    <div className="space-y-0.5">
-                      <div className="text-xs font-medium text-foreground">Onboarding &amp; setup wizard</div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Re-open the guided first-run theme &amp; Windows integration setup.
-                      </p>
+                  {!setupCompleted && (
+                    <div className="flex items-center justify-between gap-3 p-4">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-medium text-foreground">
+                          Onboarding &amp; setup wizard
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          Complete the guided first-run theme &amp; Windows integration setup.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onOpenSetupWizard();
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Setup screen
+                      </Button>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        onOpenChange(false);
-                        onOpenSetupWizard();
-                      }}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Setup screen
-                    </Button>
-                  </div>
+                  )}
                 </div>
 
                 <div className="rounded-lg border border-border bg-card/30 p-4 space-y-2">

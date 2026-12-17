@@ -9,6 +9,26 @@ fn default_font_size() -> u16 {
     14
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_theme() -> String {
+    "dark".to_string()
+}
+
+fn default_nav_layout() -> String {
+    "sidebar".to_string()
+}
+
+fn default_editor_font_family() -> String {
+    "mono".to_string()
+}
+
+fn default_editor_line_height() -> String {
+    "comfortable".to_string()
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionTabMeta {
@@ -24,11 +44,13 @@ pub struct SessionTabMeta {
     pub missing_on_disk: Option<bool>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Default)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PersistedSession {
     pub active_tab_id: Option<String>,
+    #[serde(default = "default_true")]
     pub confirm_on_close: bool,
+    #[serde(default = "default_theme")]
     pub theme: String,
     #[serde(default = "default_font_size")]
     pub font_size: u16,
@@ -38,7 +60,37 @@ pub struct PersistedSession {
     pub reduced_motion: bool,
     #[serde(default)]
     pub setup_completed: bool,
+    #[serde(default = "default_nav_layout")]
+    pub nav_layout: String,
+    #[serde(default = "default_editor_font_family")]
+    pub editor_font_family: String,
+    #[serde(default = "default_editor_line_height")]
+    pub editor_line_height: String,
+    #[serde(default = "default_true")]
+    pub show_line_numbers: bool,
+    #[serde(default = "default_true")]
+    pub show_status_bar: bool,
     pub tabs: Vec<SessionTabMeta>,
+}
+
+impl Default for PersistedSession {
+    fn default() -> Self {
+        Self {
+            active_tab_id: None,
+            confirm_on_close: true,
+            theme: default_theme(),
+            font_size: default_font_size(),
+            high_contrast: false,
+            reduced_motion: false,
+            setup_completed: false,
+            nav_layout: default_nav_layout(),
+            editor_font_family: default_editor_font_family(),
+            editor_line_height: default_editor_line_height(),
+            show_line_numbers: true,
+            show_status_bar: true,
+            tabs: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -69,6 +121,11 @@ pub struct RestoredSession {
     pub high_contrast: bool,
     pub reduced_motion: bool,
     pub setup_completed: bool,
+    pub nav_layout: String,
+    pub editor_font_family: String,
+    pub editor_line_height: String,
+    pub show_line_numbers: bool,
+    pub show_status_bar: bool,
     pub tabs: Vec<RestoredTab>,
     pub warnings: Vec<String>,
 }
@@ -167,12 +224,17 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
     if !session_path.exists() {
         return Ok(RestoredSession {
             active_tab_id: None,
-            confirm_on_close: false,
+            confirm_on_close: true,
             theme: "dark".to_string(),
             font_size: 14,
             high_contrast: false,
             reduced_motion: false,
             setup_completed: false,
+            nav_layout: default_nav_layout(),
+            editor_font_family: default_editor_font_family(),
+            editor_line_height: default_editor_line_height(),
+            show_line_numbers: true,
+            show_status_bar: true,
             tabs: Vec::new(),
             warnings: Vec::new(),
         });
@@ -185,12 +247,17 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
         Err(e) => {
             return Ok(RestoredSession {
                 active_tab_id: None,
-                confirm_on_close: false,
+                confirm_on_close: true,
                 theme: "dark".to_string(),
                 font_size: 14,
                 high_contrast: false,
                 reduced_motion: false,
                 setup_completed: true,
+                nav_layout: default_nav_layout(),
+                editor_font_family: default_editor_font_family(),
+                editor_line_height: default_editor_line_height(),
+                show_line_numbers: true,
+                show_status_bar: true,
                 tabs: Vec::new(),
                 warnings: vec![format!("Previous session metadata was corrupted and reset: {}", e)],
             });
@@ -305,7 +372,35 @@ pub fn restore_session_sync(app: &AppHandle) -> Result<RestoredSession, String> 
         high_contrast: persisted.high_contrast,
         reduced_motion: persisted.reduced_motion,
         setup_completed: persisted.setup_completed,
+        nav_layout: persisted.nav_layout,
+        editor_font_family: persisted.editor_font_family,
+        editor_line_height: persisted.editor_line_height,
+        show_line_numbers: persisted.show_line_numbers,
+        show_status_bar: persisted.show_status_bar,
         tabs: restored_tabs,
         warnings,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persisted_session_defaults_enable_confirm_on_close_and_appearance() {
+        let s = PersistedSession::default();
+        assert!(s.confirm_on_close);
+        assert_eq!(s.nav_layout, "sidebar");
+        assert_eq!(s.editor_font_family, "mono");
+        assert_eq!(s.editor_line_height, "comfortable");
+        assert!(s.show_line_numbers);
+        assert!(s.show_status_bar);
+
+        let partial = r#"{"activeTabId": null, "tabs": []}"#;
+        let decoded: PersistedSession = serde_json::from_str(partial).unwrap();
+        assert!(decoded.confirm_on_close);
+        assert_eq!(decoded.nav_layout, "sidebar");
+        assert!(decoded.show_line_numbers);
+        assert!(decoded.show_status_bar);
+    }
 }

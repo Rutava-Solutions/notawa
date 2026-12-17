@@ -9,6 +9,7 @@ import { Toolbar } from "@/components/Toolbar";
 import { StatusBar } from "@/components/StatusBar";
 import { CodeEditor, type CodeEditorHandle } from "@/components/CodeEditor";
 import { MarkdownPreview, type MarkdownPreviewHandle } from "@/components/MarkdownPreview";
+import { HtmlPreview } from "@/components/HtmlPreview";
 import { SvgPreview } from "@/components/SvgPreview";
 import { DataTableView } from "@/components/DataTableView";
 import { SettingsDialog } from "@/components/SettingsDialog";
@@ -601,7 +602,10 @@ export function App() {
           prev.map((t) => {
             if (t.id !== tab.id) return t;
             const nextViewMode: ViewMode =
-              (res.fileType === "markdown" || res.fileType === "svg" || res.fileType === "docx") &&
+              (res.fileType === "markdown" ||
+                res.fileType === "html" ||
+                res.fileType === "svg" ||
+                res.fileType === "docx") &&
               t.viewMode === "table"
                 ? "split"
                 : res.fileType === "excel"
@@ -1247,6 +1251,41 @@ export function App() {
                   ref={previewRef}
                   content={activeTab.content}
                   onChange={(val) => handleContentChange(activeTab.id, val)}
+                />
+              ) : activeTab.fileType === "html" && activeTab.viewMode === "split" ? (
+                <div className="grid h-full grid-cols-2 divide-x divide-border">
+                  <div className="h-full overflow-hidden">
+                    <CodeEditor
+                      ref={editorRef}
+                      value={activeTab.content}
+                      fileType="html"
+                      resolvedTheme={resolvedTheme}
+                      wordWrap={wordWrap}
+                      onChange={(val) => handleContentChange(activeTab.id, val)}
+                      onCursorChange={(line, col) =>
+                        setTabs((prev) =>
+                          prev.map((t) =>
+                            t.id === activeTab.id
+                              ? { ...t, cursorLine: line, cursorCol: col }
+                              : t
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="h-full overflow-hidden">
+                    <HtmlPreview
+                      content={activeTab.content}
+                      isDarkResolved={isDarkResolved}
+                      onJumpToCode={() => handleChangeViewMode("text")}
+                    />
+                  </div>
+                </div>
+              ) : activeTab.fileType === "html" && activeTab.viewMode === "preview" ? (
+                <HtmlPreview
+                  content={activeTab.content}
+                  isDarkResolved={isDarkResolved}
+                  onJumpToCode={() => handleChangeViewMode("text")}
                 />
               ) : activeTab.fileType === "svg" && activeTab.viewMode === "split" ? (
                 <div className="grid h-full grid-cols-2 divide-x divide-border">

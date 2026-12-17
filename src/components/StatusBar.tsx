@@ -10,6 +10,7 @@ interface StatusBarProps {
 const FILE_TYPE_LABELS: Record<FileType, string> = {
   text: "Plain text",
   markdown: "Markdown",
+  html: "HTML",
   csv: "CSV",
   json: "JSON",
   svg: "SVG",

@@ -26,6 +26,7 @@ interface CodeEditorProps {
   fileType: FileType;
   resolvedTheme: Exclude<ThemePreference, "system">;
   wordWrap: boolean;
+  showLineNumbers?: boolean;
   onChange: (value: string) => void;
   onCursorChange?: (line: number, col: number) => void;
   onScrollRatioChange?: (ratio: number) => void;
@@ -133,7 +134,19 @@ const LIGHT_HIGHLIGHT = HighlightStyle.define([
 ]);
 
 export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
-  ({ value, fileType, resolvedTheme, wordWrap, onChange, onCursorChange, onScrollRatioChange }, ref) => {
+  (
+    {
+      value,
+      fileType,
+      resolvedTheme,
+      wordWrap,
+      showLineNumbers = true,
+      onChange,
+      onCursorChange,
+      onScrollRatioChange,
+    },
+    ref
+  ) => {
     const cmRef = useRef<ReactCodeMirrorRef | null>(null);
     const suppressScrollSyncRef = useRef(false);
     const onCursorChangeRef = useRef(onCursorChange);
@@ -207,7 +220,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         exts.push(markdown());
       } else if (fileType === "json" || fileType === "excel") {
         exts.push(json());
-      } else if (fileType === "svg") {
+      } else if (fileType === "svg" || fileType === "html") {
         exts.push(xml());
       }
 
@@ -248,11 +261,11 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
           onChange={onChange}
           onCreateEditor={handleCreateEditor}
           basicSetup={{
-            lineNumbers: true,
-            highlightActiveLineGutter: true,
+            lineNumbers: showLineNumbers,
+            highlightActiveLineGutter: showLineNumbers,
             highlightSpecialChars: true,
             history: true,
-            foldGutter: true,
+            foldGutter: showLineNumbers,
             drawSelection: true,
             dropCursor: true,
             allowMultipleSelections: true,

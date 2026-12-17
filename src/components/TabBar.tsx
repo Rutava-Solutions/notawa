@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   AlertCircle,
   FileCode2,
@@ -18,11 +18,12 @@ interface TabBarProps {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onNewTab: () => void;
+  onReorderTabs: (fromId: string, toId: string, position: "before" | "after") => void;
 }
 
 function FileTypeIcon({ fileType, active }: { fileType: FileType; active: boolean }) {
   const cls = cn(
-    "h-3.5 w-3.5 shrink-0",
+    "h-3.5 w-3.5 shrink-0 transition-colors",
     active ? "text-primary" : "text-muted-foreground"
   );
   switch (fileType) {
@@ -30,6 +31,7 @@ function FileTypeIcon({ fileType, active }: { fileType: FileType; active: boolea
     case "excel":
       return <FileSpreadsheet className={cls} />;
     case "json":
+    case "html":
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
@@ -44,10 +46,31 @@ export const TabBar: React.FC<TabBarProps> = ({
   onSelectTab,
   onCloseTab,
   onNewTab,
+  onReorderTabs,
 }) => {
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ tabId: string; position: "before" | "after" } | null>(
+    null
+  );
   const tabRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const handleTabKeyDown = (e: React.KeyboardEvent, idx: number, tabId: string) => {
+    if (e.altKey && e.shiftKey && e.key === "ArrowRight") {
+      e.preventDefault();
+      if (idx < tabs.length - 1) {
+        onReorderTabs(tabId, tabs[idx + 1].id, "after");
+        requestAnimationFrame(() => tabRefs.current[idx + 1]?.focus());
+      }
+      return;
+    }
+    if (e.altKey && e.shiftKey && e.key === "ArrowLeft") {
+      e.preventDefault();
+      if (idx > 0) {
+        onReorderTabs(tabId, tabs[idx - 1].id, "before");
+        requestAnimationFrame(() => tabRefs.current[idx - 1]?.focus());
+      }
+      return;
+    }
     if (e.key === "ArrowRight") {
       e.preventDefault();
       const nextIdx = (idx + 1) % tabs.length;
@@ -81,6 +104,9 @@ export const TabBar: React.FC<TabBarProps> = ({
     >
       {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTabId;
+        const isDragged = draggedTabId === tab.id;
+        const dropPos = dropHint?.tabId === tab.id ? dropHint.position : null;
+        const canDrag = tabs.length > 1;
         return (
           <div
             key={tab.id}
@@ -91,6 +117,48 @@ export const TabBar: React.FC<TabBarProps> = ({
             aria-selected={isActive}
             aria-label={`${tab.title}${tab.isDirty ? " (unsaved)" : ""}`}
             tabIndex={isActive ? 0 : -1}
+            draggable={canDrag}
+            onDragStart={(e) => {
+              if (!canDrag) {
+                e.preventDefault();
+                return;
+              }
+              setDraggedTabId(tab.id);
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/x-notawa-tab", tab.id);
+              e.dataTransfer.setData("text/plain", tab.id);
+            }}
+            onDragOver={(e) => {
+              if (!draggedTabId || draggedTabId === tab.id || !canDrag) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              const rect = e.currentTarget.getBoundingClientRect();
+              const position = e.clientX >= rect.left + rect.width / 2 ? "after" : "before";
+              setDropHint((prev) =>
+                prev?.tabId === tab.id && prev.position === position
+                  ? prev
+                  : { tabId: tab.id, position }
+              );
+            }}
+            onDragLeave={() => {
+              setDropHint((prev) => (prev?.tabId === tab.id ? null : prev));
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const fromId = draggedTabId || e.dataTransfer.getData("text/x-notawa-tab");
+              const rect = e.currentTarget.getBoundingClientRect();
+              const position = e.clientX >= rect.left + rect.width / 2 ? "after" : "before";
+              if (fromId && fromId !== tab.id) {
+                onReorderTabs(fromId, tab.id, position);
+              }
+              setDraggedTabId(null);
+              setDropHint(null);
+            }}
+            onDragEnd={() => {
+              setDraggedTabId(null);
+              setDropHint(null);
+            }}
             onClick={() => onSelectTab(tab.id)}
             onMouseDown={(e) => {
               if (e.button === 1) {
@@ -101,10 +169,13 @@ export const TabBar: React.FC<TabBarProps> = ({
             onKeyDown={(e) => handleTabKeyDown(e, idx, tab.id)}
             title={tab.filePath ?? tab.title}
             className={cn(
-              "group relative flex h-8 max-w-[210px] min-w-[110px] shrink-0 items-center gap-1.5 rounded-t-md px-2.5 text-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              "notawa-row-enter group relative flex h-8 max-w-[210px] min-w-[110px] shrink-0 items-center gap-1.5 rounded-t-md px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
               isActive
                 ? "bg-background text-foreground border-x border-t border-border -mb-px pb-px"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground border border-transparent"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground border border-transparent",
+              isDragged && "opacity-45 scale-[0.98]",
+              dropPos === "before" && "border-l-2 border-l-primary",
+              dropPos === "after" && "border-r-2 border-r-primary"
             )}
           >
             <FileTypeIcon fileType={tab.fileType} active={isActive} />

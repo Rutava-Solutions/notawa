@@ -11,7 +11,6 @@ import {
   Plus,
   Search,
   Settings,
-  Sparkles,
   Sun,
   X,
 } from "lucide-react";
@@ -31,7 +30,7 @@ interface SidebarTabsProps {
   onNewTab: () => void;
   onOpenFiles: () => void;
   onCycleTheme: () => void;
-  onOpenSetupWizard: () => void;
+  onReorderTabs: (fromId: string, toId: string, position: "before" | "after") => void;
   onOpenSettings: () => void;
 }
 
@@ -53,6 +52,7 @@ function SidebarFileIcon({ fileType, active }: { fileType: FileType; active: boo
     case "excel":
       return <FileSpreadsheet className={cls} />;
     case "json":
+    case "html":
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
@@ -81,10 +81,14 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
   onNewTab,
   onOpenFiles,
   onCycleTheme,
-  onOpenSetupWizard,
+  onReorderTabs,
   onOpenSettings,
 }) => {
   const [filterQuery, setFilterQuery] = useState("");
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ tabId: string; position: "before" | "after" } | null>(
+    null
+  );
   const tabRefs = useRef<Array<HTMLDivElement | null>>([]);
   const isResizingRef = useRef(false);
 
@@ -100,6 +104,22 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
 
   const handleTabKeyDown = (e: React.KeyboardEvent, idx: number, tabId: string) => {
     if (visibleTabs.length === 0) return;
+    if (e.altKey && e.shiftKey && e.key === "ArrowDown" && !filterQuery.trim()) {
+      e.preventDefault();
+      if (idx < visibleTabs.length - 1) {
+        onReorderTabs(tabId, visibleTabs[idx + 1].id, "after");
+        requestAnimationFrame(() => tabRefs.current[idx + 1]?.focus());
+      }
+      return;
+    }
+    if (e.altKey && e.shiftKey && e.key === "ArrowUp" && !filterQuery.trim()) {
+      e.preventDefault();
+      if (idx > 0) {
+        onReorderTabs(tabId, visibleTabs[idx - 1].id, "before");
+        requestAnimationFrame(() => tabRefs.current[idx - 1]?.focus());
+      }
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       const nextIdx = (idx + 1) % visibleTabs.length;
@@ -229,6 +249,9 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
         {visibleTabs.map((tab, idx) => {
           const isActive = tab.id === activeTabId;
           const folder = parentFolderHint(tab.filePath);
+          const isDragged = draggedTabId === tab.id;
+          const dropPos = dropHint?.tabId === tab.id ? dropHint.position : null;
+          const canDrag = !filterQuery.trim() && tabs.length > 1;
           return (
             <div
               key={tab.id}
@@ -239,6 +262,49 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
               aria-selected={isActive}
               aria-label={`${tab.title}${tab.isDirty ? " (unsaved)" : ""}`}
               tabIndex={isActive ? 0 : -1}
+              draggable={canDrag}
+              onDragStart={(e) => {
+                if (!canDrag) {
+                  e.preventDefault();
+                  return;
+                }
+                setDraggedTabId(tab.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/x-notawa-tab", tab.id);
+                e.dataTransfer.setData("text/plain", tab.id);
+              }}
+              onDragOver={(e) => {
+                if (!draggedTabId || draggedTabId === tab.id || !canDrag) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const rect = e.currentTarget.getBoundingClientRect();
+                const position = e.clientY >= rect.top + rect.height / 2 ? "after" : "before";
+                setDropHint((prev) =>
+                  prev?.tabId === tab.id && prev.position === position
+                    ? prev
+                    : { tabId: tab.id, position }
+                );
+              }}
+              onDragLeave={() => {
+                setDropHint((prev) => (prev?.tabId === tab.id ? null : prev));
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const fromId =
+                  draggedTabId || e.dataTransfer.getData("text/x-notawa-tab");
+                const rect = e.currentTarget.getBoundingClientRect();
+                const position = e.clientY >= rect.top + rect.height / 2 ? "after" : "before";
+                if (fromId && fromId !== tab.id) {
+                  onReorderTabs(fromId, tab.id, position);
+                }
+                setDraggedTabId(null);
+                setDropHint(null);
+              }}
+              onDragEnd={() => {
+                setDraggedTabId(null);
+                setDropHint(null);
+              }}
               onClick={() => onSelectTab(tab.id)}
               onMouseDown={(e) => {
                 if (e.button === 1) {
@@ -249,10 +315,13 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
               onKeyDown={(e) => handleTabKeyDown(e, idx, tab.id)}
               title={tab.filePath ?? tab.title}
               className={cn(
-                "group relative flex min-h-[32px] items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "notawa-row-enter group relative flex min-h-[32px] items-center gap-2 rounded-md border px-2 py-1 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 isActive
                   ? "border-border/90 bg-secondary text-foreground font-medium shadow-2xs"
-                  : "border-transparent text-muted-foreground hover:bg-secondary/55 hover:text-foreground"
+                  : "border-transparent text-muted-foreground hover:bg-secondary/55 hover:text-foreground",
+                isDragged && "opacity-45 scale-[0.98]",
+                dropPos === "before" && "border-t-2 border-t-primary",
+                dropPos === "after" && "border-b-2 border-b-primary"
               )}
             >
               <SidebarFileIcon fileType={tab.fileType} active={isActive} />
@@ -335,15 +404,6 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
             <span>Theme</span>
           </span>
           <span className="text-[11px] font-medium text-foreground/80">{THEME_LABEL[theme]}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenSetupWizard}
-          className="flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-muted-foreground transition-colors hover:bg-secondary/65 hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Setup guide</span>
         </button>
 
         <button

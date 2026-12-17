@@ -220,9 +220,9 @@ body,
 .cm-editor {
   height: 100%;
   background-color: var(--background);
-  font-family: var(--font-mono);
+  font-family: var(--editor-font-family, var(--font-mono));
   font-size: var(--editor-font-size, 14px);
-  line-height: 1.6;
+  line-height: var(--editor-line-height, 1.62);
 }
 
 .cm-editor.cm-focused {
@@ -458,6 +458,14 @@ body,
   border: 1px solid var(--border);
   padding: 0.5em 0.75em;
   text-align: start;
+  min-width: 72px;
+  vertical-align: top;
+}
+
+.markdown-editable th:focus-within,
+.markdown-editable td:focus-within {
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
 }
 
 .markdown-preview th {
@@ -469,6 +477,122 @@ body,
   border: none;
   border-top: 1px solid var(--border);
   margin: 1.5em 0;
+}
+
+.markdown-preview img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 0.45em 0;
+}
+
+.markdown-preview [align="center"],
+.markdown-preview center {
+  text-align: center;
+}
+
+.markdown-preview [align="right"] {
+  text-align: right;
+}
+
+.markdown-preview kbd {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  padding: 0.14em 0.42em;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.markdown-preview mark {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+  color: var(--foreground);
+  padding: 0.08em 0.25em;
+  border-radius: 3px;
+}
+
+.markdown-preview details {
+  margin: 0.85em 0;
+  padding: 0.65em 0.95em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.markdown-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.markdown-preview ul ul,
+.markdown-preview ul ol,
+.markdown-preview ol ul,
+.markdown-preview ol ol {
+  margin: 0.25em 0 0.25em;
+}
+
+@keyframes notawaPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes notawaRowEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes notawaSidebarEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.notawa-panel-enter {
+  animation: notawaPanelEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.notawa-row-enter {
+  animation: notawaRowEnter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.notawa-sidebar-enter {
+  animation: notawaSidebarEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+button,
+[role="tab"],
+[role="switch"] {
+  transition:
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 130ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 [data-reduced-motion="true"] *,

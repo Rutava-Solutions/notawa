@@ -7,20 +7,23 @@ import {
   FileCode2,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Image as ImageIcon,
   Minimize2,
+  Moon,
   PanelLeftOpen,
   Save,
   SaveAll,
   Search,
   Settings,
+  Sun,
   Table2,
   WrapText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { FileType, ViewMode } from "@/types/editor";
+import type { FileType, NavLayout, ViewMode } from "@/types/editor";
 
 interface ToolbarProps {
   activeTitle: string;
@@ -28,8 +31,12 @@ interface ToolbarProps {
   viewMode: ViewMode;
   isDirty: boolean;
   wordWrap: boolean;
+  navLayout: NavLayout;
   sidebarOpen: boolean;
+  isDarkResolved: boolean;
   onToggleSidebar: () => void;
+  onOpenFiles: () => void;
+  onCycleTheme: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onChangeViewMode: (mode: ViewMode) => void;
@@ -46,6 +53,7 @@ function DocBreadcrumbIcon({ fileType }: { fileType: FileType }) {
     case "excel":
       return <FileSpreadsheet className={cls} />;
     case "json":
+    case "html":
       return <FileCode2 className={cls} />;
     case "svg":
       return <ImageIcon className={cls} />;
@@ -60,8 +68,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   viewMode,
   isDirty,
   wordWrap,
+  navLayout,
   sidebarOpen,
+  isDarkResolved,
   onToggleSidebar,
+  onOpenFiles,
+  onCycleTheme,
   onSave,
   onSaveAs,
   onChangeViewMode,
@@ -70,11 +82,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onToggleWordWrap,
   onOpenSettings,
 }) => {
+  const showQuickToolbarActions = navLayout === "tabs" || !sidebarOpen;
   return (
     <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3 sm:px-4 select-none">
       {/* Leading: Notion-style breadcrumb bar */}
       <div className="flex items-center gap-2 min-w-0">
-        {!sidebarOpen && (
+        {navLayout === "sidebar" && !sidebarOpen && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -87,6 +100,22 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               </Button>
             </TooltipTrigger>
             <TooltipContent>Show open tabs sidebar (Ctrl+B)</TooltipContent>
+          </Tooltip>
+        )}
+
+        {showQuickToolbarActions && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onOpenFiles}
+                aria-label="Open file"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Open file (Ctrl+O)</TooltipContent>
           </Tooltip>
         )}
 
@@ -116,7 +145,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       {/* Trailing: View modes + Save & Editor utilities */}
       <div className="flex items-center gap-2 shrink-0">
-        {(fileType === "markdown" || fileType === "docx" || fileType === "svg") && (
+        {(fileType === "markdown" ||
+          fileType === "docx" ||
+          fileType === "svg" ||
+          fileType === "html") && (
           <div
             role="group"
             aria-label="Document view mode"
@@ -126,7 +158,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               active={viewMode === "text"}
               onClick={() => onChangeViewMode("text")}
               icon={<FileCode2 className="h-3.5 w-3.5" />}
-              label={fileType === "svg" ? "XML code" : "Raw text"}
+              label={
+                fileType === "svg"
+                  ? "XML code"
+                  : fileType === "html"
+                    ? "HTML code"
+                    : "Raw text"
+              }
             />
             <ViewSegment
               active={viewMode === "split"}
@@ -247,20 +285,40 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <TooltipContent>Save as (Ctrl+Shift+S)</TooltipContent>
           </Tooltip>
 
-          {!sidebarOpen && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={onOpenSettings}
-                  aria-label="Open settings"
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Settings (Ctrl+,)</TooltipContent>
-            </Tooltip>
+          {showQuickToolbarActions && (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onCycleTheme}
+                    aria-label="Cycle theme"
+                  >
+                    {isDarkResolved ? (
+                      <Moon className="h-3.5 w-3.5 text-primary" />
+                    ) : (
+                      <Sun className="h-3.5 w-3.5 text-primary" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Cycle workspace theme</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onOpenSettings}
+                    aria-label="Open settings"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Settings (Ctrl+,)</TooltipContent>
+              </Tooltip>
+            </>
           )}
         </div>
       </div>

@@ -20,6 +20,9 @@ export function detectFileTypeFromName(name: string): FileType {
   if (lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".mdx")) {
     return "markdown";
   }
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+    return "html";
+  }
   if (lower.endsWith(".csv") || lower.endsWith(".tsv")) {
     return "csv";
   }
@@ -45,7 +48,14 @@ export function detectFileTypeFromName(name: string): FileType {
 }
 
 export function defaultViewModeForType(fileType: FileType): "text" | "split" | "table" {
-  if (fileType === "markdown" || fileType === "svg" || fileType === "docx") return "split";
+  if (
+    fileType === "markdown" ||
+    fileType === "html" ||
+    fileType === "svg" ||
+    fileType === "docx"
+  ) {
+    return "split";
+  }
   if (fileType === "excel") return "table";
   return "text";
 }
@@ -62,6 +72,8 @@ export async function openFilesDialog(): Promise<string[] | null> {
           "log",
           "md",
           "markdown",
+          "html",
+          "htm",
           "csv",
           "tsv",
           "json",
@@ -77,7 +89,7 @@ export async function openFilesDialog(): Promise<string[] | null> {
         ],
       },
       { name: "Spreadsheets & Data", extensions: ["xlsx", "xls", "ods", "csv", "tsv", "json"] },
-      { name: "Documents & Vector", extensions: ["docx", "doc", "md", "txt", "svg"] },
+      { name: "Documents & Vector", extensions: ["docx", "doc", "md", "html", "htm", "txt", "svg"] },
       { name: "All Files", extensions: ["*"] },
     ],
   });
@@ -95,6 +107,7 @@ export async function saveFileDialog(defaultPath?: string | null): Promise<strin
       { name: "Word Document", extensions: ["docx"] },
       { name: "SVG Vector", extensions: ["svg"] },
       { name: "Markdown", extensions: ["md"] },
+      { name: "HTML", extensions: ["html", "htm"] },
       { name: "CSV", extensions: ["csv"] },
       { name: "JSON", extensions: ["json"] },
       { name: "Plain Text", extensions: ["txt"] },
@@ -261,12 +274,17 @@ export async function restoreSession(): Promise<RestoredSession> {
     if (!raw) {
       return {
         activeTabId: null,
-        confirmOnClose: false,
+        confirmOnClose: true,
         theme: "dark",
         fontSize: 14,
         highContrast: false,
         reducedMotion: false,
         setupCompleted: true,
+        navLayout: "sidebar",
+        editorFontFamily: "mono",
+        editorLineHeight: "comfortable",
+        showLineNumbers: true,
+        showStatusBar: true,
         tabs: [],
         warnings: [],
       };
@@ -275,12 +293,17 @@ export async function restoreSession(): Promise<RestoredSession> {
       const parsed = JSON.parse(raw) as PersistedSession;
       return {
         activeTabId: parsed.activeTabId,
-        confirmOnClose: parsed.confirmOnClose,
+        confirmOnClose: parsed.confirmOnClose ?? true,
         theme: parsed.theme ?? "dark",
         fontSize: parsed.fontSize ?? 14,
         highContrast: Boolean(parsed.highContrast),
         reducedMotion: Boolean(parsed.reducedMotion),
         setupCompleted: parsed.setupCompleted ?? true,
+        navLayout: parsed.navLayout ?? "sidebar",
+        editorFontFamily: parsed.editorFontFamily ?? "mono",
+        editorLineHeight: parsed.editorLineHeight ?? "comfortable",
+        showLineNumbers: parsed.showLineNumbers ?? true,
+        showStatusBar: parsed.showStatusBar ?? true,
         tabs: parsed.tabs.map((t) => {
           const content = localStorage.getItem(`notawa_draft_${t.id}`) ?? "";
           return {
@@ -304,12 +327,17 @@ export async function restoreSession(): Promise<RestoredSession> {
     } catch {
       return {
         activeTabId: null,
-        confirmOnClose: false,
+        confirmOnClose: true,
         theme: "dark",
         fontSize: 14,
         highContrast: false,
         reducedMotion: false,
         setupCompleted: true,
+        navLayout: "sidebar",
+        editorFontFamily: "mono",
+        editorLineHeight: "comfortable",
+        showLineNumbers: true,
+        showStatusBar: true,
         tabs: [],
         warnings: [],
       };
