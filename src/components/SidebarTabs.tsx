@@ -171,7 +171,7 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = ({
     <aside
       aria-label="Open files sidebar"
       style={{ width }}
-      className="relative flex h-full shrink-0 flex-col border-r border-border bg-[var(--chrome)] select-none"
+      className="notawa-sidebar-enter relative flex h-full shrink-0 flex-col border-r border-border bg-[var(--chrome)] select-none"
     >
       {/* Workspace Quick Actions (Notion-style) */}
       <div className="px-2.5 pt-3 pb-2 space-y-2">

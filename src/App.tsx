@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarTabs } from "@/components/SidebarTabs";
+import { TabBar } from "@/components/TabBar";
 import { TitleBar } from "@/components/TitleBar";
 import { Toolbar } from "@/components/Toolbar";
 import { StatusBar } from "@/components/StatusBar";
@@ -38,8 +39,11 @@ import {
 } from "@/lib/tauri";
 import { generateId } from "@/lib/utils";
 import type {
+  EditorFontFamily,
+  EditorLineHeight,
   FileType,
   JsonPathStep,
+  NavLayout,
   PersistedSession,
   TabDocument,
   TableDataResult,
@@ -48,11 +52,31 @@ import type {
   WindowsIntegrationStatus,
 } from "@/types/editor";
 
+function deriveUntitledTitle(content: string, fallback: string): string {
+  const lines = content.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const withoutHeading = trimmed.replace(/^#{1,6}\s+/, "").trim();
+    const candidate = (withoutHeading.length > 0 ? withoutHeading : trimmed).replace(/\s+/g, " ");
+    if (!candidate) continue;
+    return candidate.length > 30 ? candidate.slice(0, 30).trimEnd() : candidate;
+  }
+  return fallback;
+}
+
+function sanitizeFileName(title: string): string {
+  const cleaned = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned.length > 0 ? cleaned : "Untitled";
+}
+
 function makeUntitledTab(index: number): TabDocument {
+  const fallback = `Untitled-${index}`;
   return {
     id: generateId(),
     filePath: null,
-    title: `Untitled-${index}`,
+    title: fallback,
+    untitledFallback: fallback,
     content: "",
     savedContent: "",
     isDirty: false,
@@ -79,13 +103,30 @@ function suppressTransitionsDuringThemeSwitch(apply: () => void) {
 
 const THEME_CYCLE: ThemePreference[] = ["dark", "obsidian", "monokai", "light", "system"];
 
+const FONT_FAMILY_CSS: Record<EditorFontFamily, string> = {
+  mono: "var(--font-mono)",
+  cascadia: "'Cascadia Code', Consolas, monospace",
+  sans: "var(--font-sans)",
+};
+
+const LINE_HEIGHT_CSS: Record<EditorLineHeight, string> = {
+  compact: "1.45",
+  comfortable: "1.62",
+  relaxed: "1.85",
+};
+
 export function App() {
   const [tabs, setTabs] = useState<TabDocument[]>([]);
   const [activeTabId, setActiveTabId] = useState<string>("");
-  const [confirmOnClose, setConfirmOnClose] = useState<boolean>(false);
+  const [confirmOnClose, setConfirmOnClose] = useState<boolean>(true);
   const [wordWrap, setWordWrap] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemePreference>("dark");
+  const [navLayout, setNavLayout] = useState<NavLayout>("sidebar");
   const [fontSize, setFontSize] = useState<number>(14);
+  const [editorFontFamily, setEditorFontFamily] = useState<EditorFontFamily>("mono");
+  const [editorLineHeight, setEditorLineHeight] = useState<EditorLineHeight>("comfortable");
+  const [showLineNumbers, setShowLineNumbers] = useState<boolean>(true);
+  const [showStatusBar, setShowStatusBar] = useState<boolean>(true);
   const [highContrast, setHighContrast] = useState<boolean>(false);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
@@ -139,9 +180,14 @@ export function App() {
   const draftTimersRef = useRef<Map<string, number>>(new Map());
   const tabsRef = useRef<TabDocument[]>([]);
   const activeTabIdRef = useRef<string>("");
-  const confirmOnCloseRef = useRef<boolean>(false);
+  const confirmOnCloseRef = useRef<boolean>(true);
   const themeRef = useRef<ThemePreference>("dark");
+  const navLayoutRef = useRef<NavLayout>("sidebar");
   const fontSizeRef = useRef<number>(14);
+  const editorFontFamilyRef = useRef<EditorFontFamily>("mono");
+  const editorLineHeightRef = useRef<EditorLineHeight>("comfortable");
+  const showLineNumbersRef = useRef<boolean>(true);
+  const showStatusBarRef = useRef<boolean>(true);
   const highContrastRef = useRef<boolean>(false);
   const reducedMotionRef = useRef<boolean>(false);
   const setupCompletedRef = useRef<boolean>(true);
@@ -153,7 +199,12 @@ export function App() {
   activeTabIdRef.current = activeTabId;
   confirmOnCloseRef.current = confirmOnClose;
   themeRef.current = theme;
+  navLayoutRef.current = navLayout;
   fontSizeRef.current = fontSize;
+  editorFontFamilyRef.current = editorFontFamily;
+  editorLineHeightRef.current = editorLineHeight;
+  showLineNumbersRef.current = showLineNumbers;
+  showStatusBarRef.current = showStatusBar;
   highContrastRef.current = highContrast;
   reducedMotionRef.current = reducedMotion;
   setupCompletedRef.current = setupCompleted;
@@ -190,8 +241,24 @@ export function App() {
       root.setAttribute("data-high-contrast", String(highContrast));
       root.setAttribute("data-reduced-motion", String(reducedMotion));
       root.style.setProperty("--editor-font-size", `${fontSize}px`);
+      root.style.setProperty(
+        "--editor-font-family",
+        FONT_FAMILY_CSS[editorFontFamily] ?? "var(--font-mono)"
+      );
+      root.style.setProperty(
+        "--editor-line-height",
+        LINE_HEIGHT_CSS[editorLineHeight] ?? "1.62"
+      );
     });
-  }, [isDarkResolved, resolvedTheme, highContrast, reducedMotion, fontSize]);
+  }, [
+    isDarkResolved,
+    resolvedTheme,
+    highContrast,
+    reducedMotion,
+    fontSize,
+    editorFontFamily,
+    editorLineHeight,
+  ]);
 
   // Build persisted session snapshot
   const buildSessionPayload = useCallback(
@@ -203,7 +270,12 @@ export function App() {
       nextFontSize = fontSizeRef.current,
       nextHighContrast = highContrastRef.current,
       nextReducedMotion = reducedMotionRef.current,
-      nextSetupCompleted = setupCompletedRef.current
+      nextSetupCompleted = setupCompletedRef.current,
+      nextNavLayout = navLayoutRef.current,
+      nextEditorFontFamily = editorFontFamilyRef.current,
+      nextEditorLineHeight = editorLineHeightRef.current,
+      nextShowLineNumbers = showLineNumbersRef.current,
+      nextShowStatusBar = showStatusBarRef.current
     ): PersistedSession => ({
       activeTabId: nextActiveId || null,
       confirmOnClose: nextConfirm,
@@ -212,6 +284,11 @@ export function App() {
       highContrast: nextHighContrast,
       reducedMotion: nextReducedMotion,
       setupCompleted: nextSetupCompleted,
+      navLayout: nextNavLayout,
+      editorFontFamily: nextEditorFontFamily,
+      editorLineHeight: nextEditorLineHeight,
+      showLineNumbers: nextShowLineNumbers,
+      showStatusBar: nextShowStatusBar,
       tabs: nextTabs.map((t) => ({
         id: t.id,
         filePath: t.filePath,
@@ -311,9 +388,14 @@ export function App() {
         if (cancelled) return;
 
         setWinStatus(integration);
-        setConfirmOnClose(restored.confirmOnClose);
+        setConfirmOnClose(restored.confirmOnClose ?? true);
         setTheme(restored.theme || "dark");
+        setNavLayout(restored.navLayout === "tabs" ? "tabs" : "sidebar");
         setFontSize(restored.fontSize || 14);
+        setEditorFontFamily(restored.editorFontFamily ?? "mono");
+        setEditorLineHeight(restored.editorLineHeight ?? "comfortable");
+        setShowLineNumbers(restored.showLineNumbers ?? true);
+        setShowStatusBar(restored.showStatusBar ?? true);
         setHighContrast(Boolean(restored.highContrast));
         setReducedMotion(Boolean(restored.reducedMotion));
         setSetupCompleted(restored.setupCompleted);
@@ -327,27 +409,40 @@ export function App() {
           }
         }
 
-        let initialTabs: TabDocument[] = restored.tabs.map((rt) => ({
-          id: rt.id,
-          filePath: rt.filePath,
-          title: rt.title,
-          content: rt.content,
-          savedContent: rt.savedContent,
-          isDirty: rt.isDirty,
-          fileType: rt.fileType,
-          viewMode: rt.viewMode,
-          sizeBytes: rt.sizeBytes,
-          cursorLine: rt.cursorLine ?? 1,
-          cursorCol: rt.cursorCol ?? 1,
-          scrollTop: rt.scrollTop ?? 0,
-          missingOnDisk: rt.missingOnDisk,
-        }));
+        let untitledIdx = 1;
+        let initialTabs: TabDocument[] = restored.tabs.map((rt) => {
+          const isUntitled = rt.filePath === null;
+          const fallbackTitle = isUntitled
+            ? /^Untitled-\d+$/.test(rt.title)
+              ? rt.title
+              : `Untitled-${untitledIdx++}`
+            : undefined;
+          return {
+            id: rt.id,
+            filePath: rt.filePath,
+            title: isUntitled
+              ? deriveUntitledTitle(rt.content, fallbackTitle ?? rt.title)
+              : rt.title,
+            untitledFallback: fallbackTitle,
+            content: rt.content,
+            savedContent: rt.savedContent,
+            isDirty: rt.isDirty,
+            fileType: rt.fileType,
+            viewMode: rt.viewMode,
+            sizeBytes: rt.sizeBytes,
+            cursorLine: rt.cursorLine ?? 1,
+            cursorCol: rt.cursorCol ?? 1,
+            scrollTop: rt.scrollTop ?? 0,
+            missingOnDisk: rt.missingOnDisk,
+          };
+        });
 
         const maxUntitled = initialTabs.reduce((acc, t) => {
-          const m = /^Untitled-(\d+)$/.exec(t.title);
+          const raw = t.untitledFallback ?? t.title;
+          const m = /^Untitled-(\d+)$/.exec(raw);
           return m ? Math.max(acc, Number(m[1])) : acc;
         }, 0);
-        untitledCounterRef.current = maxUntitled + 1;
+        untitledCounterRef.current = Math.max(maxUntitled + 1, untitledIdx);
 
         if (initialTabs.length === 0) {
           const first = makeUntitledTab(untitledCounterRef.current++);
@@ -386,7 +481,12 @@ export function App() {
         activeTabId,
         confirmOnClose,
         theme,
+        navLayout,
         fontSize,
+        editorFontFamily,
+        editorLineHeight,
+        showLineNumbers,
+        showStatusBar,
         highContrast,
         reducedMotion,
         setupCompleted,
@@ -400,7 +500,21 @@ export function App() {
           t.missingOnDisk,
         ]),
       }),
-    [tabs, activeTabId, confirmOnClose, theme, fontSize, highContrast, reducedMotion, setupCompleted]
+    [
+      tabs,
+      activeTabId,
+      confirmOnClose,
+      theme,
+      navLayout,
+      fontSize,
+      editorFontFamily,
+      editorLineHeight,
+      showLineNumbers,
+      showStatusBar,
+      highContrast,
+      reducedMotion,
+      setupCompleted,
+    ]
   );
 
   useEffect(() => {
@@ -544,8 +658,13 @@ export function App() {
             t.filePath === null
               ? nextContent.length > 0
               : nextContent !== t.savedContent || t.missingOnDisk;
+          const nextTitle =
+            t.filePath === null
+              ? deriveUntitledTitle(nextContent, t.untitledFallback ?? "Untitled-1")
+              : t.title;
           return {
             ...t,
+            title: nextTitle,
             content: nextContent,
             isDirty: dirty,
             sizeBytes: byteSize,
@@ -555,6 +674,24 @@ export function App() {
       scheduleDraftCache(tabId, nextContent);
     },
     [scheduleDraftCache]
+  );
+
+  const handleReorderTabs = useCallback(
+    (fromId: string, toId: string, position: "before" | "after") => {
+      if (fromId === toId) return;
+      setTabs((prev) => {
+        const fromIdx = prev.findIndex((t) => t.id === fromId);
+        if (fromIdx === -1) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(fromIdx, 1);
+        const targetIdx = next.findIndex((t) => t.id === toId);
+        if (targetIdx === -1) return prev;
+        const insertAt = position === "after" ? targetIdx + 1 : targetIdx;
+        next.splice(insertAt, 0, moved);
+        return next;
+      });
+    },
+    []
   );
 
   const handleNewTab = useCallback(() => {
@@ -649,7 +786,8 @@ export function App() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = tab.title.includes(".") ? tab.title : `${tab.title}.txt`;
+        const safeName = sanitizeFileName(tab.title);
+        a.download = safeName.includes(".") ? safeName : `${safeName}.txt`;
         a.click();
         URL.revokeObjectURL(url);
         setTabs((prev) =>
@@ -663,7 +801,7 @@ export function App() {
       }
 
       if (!tab.filePath || tab.missingOnDisk) {
-        const chosen = await saveFileDialog(tab.filePath ?? tab.title);
+        const chosen = await saveFileDialog(tab.filePath ?? sanitizeFileName(tab.title));
         if (!chosen) return false;
         return saveTabToPath(tab, chosen);
       }
@@ -689,7 +827,7 @@ export function App() {
       if (!isTauriRuntime()) {
         return handleSaveTab(tab);
       }
-      const chosen = await saveFileDialog(tab.filePath ?? tab.title);
+      const chosen = await saveFileDialog(tab.filePath ?? sanitizeFileName(tab.title));
       if (!chosen) return false;
       return saveTabToPath(tab, chosen);
     },
@@ -996,6 +1134,14 @@ export function App() {
         setSettingsOpen(true);
       } else if (key === "b" || key === "\\") {
         e.preventDefault();
+        if (navLayoutRef.current !== "sidebar") {
+          setNavLayout("sidebar");
+          setSidebarOpen(true);
+          try {
+            localStorage.setItem("notawa_sidebar_open", "true");
+          } catch {}
+          return;
+        }
         setSidebarOpen((prev) => {
           const next = !prev;
           try {
@@ -1092,7 +1238,7 @@ export function App() {
       <div
         className="relative flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground"
         onDragOver={(e) => {
-          if (!isTauriRuntime()) {
+          if (!isTauriRuntime() && e.dataTransfer.types.includes("Files")) {
             e.preventDefault();
             setIsDraggingOver(true);
           }
@@ -1101,7 +1247,7 @@ export function App() {
           if (!isTauriRuntime()) setIsDraggingOver(false);
         }}
         onDrop={async (e) => {
-          if (isTauriRuntime()) return;
+          if (isTauriRuntime() || e.dataTransfer.files.length === 0) return;
           e.preventDefault();
           setIsDraggingOver(false);
           const files = Array.from(e.dataTransfer.files);
@@ -1142,6 +1288,7 @@ export function App() {
               activeTitle={activeTab.title}
               activePath={activeTab.filePath}
               isDirty={activeTab.isDirty}
+              navLayout={navLayout}
               sidebarOpen={sidebarOpen}
               onToggleSidebar={() =>
                 setSidebarOpen((prev) => {
@@ -1155,7 +1302,7 @@ export function App() {
             />
 
             <div className="flex flex-1 min-h-0 overflow-hidden">
-              {sidebarOpen && (
+              {navLayout === "sidebar" && sidebarOpen && (
                 <SidebarTabs
                   tabs={tabs}
                   activeTabId={activeTab.id}
@@ -1178,19 +1325,32 @@ export function App() {
                       return THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
                     })
                   }
-                  onOpenSetupWizard={() => setSetupOpen(true)}
+                  onReorderTabs={handleReorderTabs}
                   onOpenSettings={() => setSettingsOpen(true)}
                 />
               )}
 
               <div className="flex flex-1 min-w-0 flex-col overflow-hidden bg-background">
+                {navLayout === "tabs" && (
+                  <TabBar
+                    tabs={tabs}
+                    activeTabId={activeTab.id}
+                    onSelectTab={setActiveTabId}
+                    onCloseTab={handleRequestCloseTab}
+                    onNewTab={handleNewTab}
+                    onReorderTabs={handleReorderTabs}
+                  />
+                )}
+
                 <Toolbar
                   activeTitle={activeTab.title}
                   fileType={activeTab.fileType}
                   viewMode={activeTab.viewMode}
                   isDirty={activeTab.isDirty}
                   wordWrap={wordWrap}
+                  navLayout={navLayout}
                   sidebarOpen={sidebarOpen}
+                  isDarkResolved={isDarkResolved}
                   onToggleSidebar={() =>
                     setSidebarOpen((prev) => {
                       const next = !prev;
@@ -1198,6 +1358,13 @@ export function App() {
                         localStorage.setItem("notawa_sidebar_open", String(next));
                       } catch {}
                       return next;
+                    })
+                  }
+                  onOpenFiles={handleOpenFiles}
+                  onCycleTheme={() =>
+                    setTheme((prev) => {
+                      const idx = THEME_CYCLE.indexOf(prev);
+                      return THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
                     })
                   }
                   onSave={() => handleSaveTab(activeTab)}
@@ -1224,6 +1391,7 @@ export function App() {
                       fileType={activeTab.fileType}
                       resolvedTheme={resolvedTheme}
                       wordWrap={wordWrap}
+                      showLineNumbers={showLineNumbers}
                       onChange={(val) => handleContentChange(activeTab.id, val)}
                       onCursorChange={(line, col) =>
                         setTabs((prev) =>
@@ -1261,6 +1429,7 @@ export function App() {
                       fileType="html"
                       resolvedTheme={resolvedTheme}
                       wordWrap={wordWrap}
+                      showLineNumbers={showLineNumbers}
                       onChange={(val) => handleContentChange(activeTab.id, val)}
                       onCursorChange={(line, col) =>
                         setTabs((prev) =>
@@ -1296,6 +1465,7 @@ export function App() {
                       fileType="svg"
                       resolvedTheme={resolvedTheme}
                       wordWrap={wordWrap}
+                      showLineNumbers={showLineNumbers}
                       onChange={(val) => handleContentChange(activeTab.id, val)}
                       onCursorChange={(line, col) =>
                         setTabs((prev) =>
@@ -1363,6 +1533,7 @@ export function App() {
                   fileType={activeTab.fileType}
                   resolvedTheme={resolvedTheme}
                   wordWrap={wordWrap}
+                  showLineNumbers={showLineNumbers}
                   onChange={(val) => handleContentChange(activeTab.id, val)}
                   onCursorChange={(line, col) =>
                     setTabs((prev) =>
@@ -1375,7 +1546,9 @@ export function App() {
               )}
                 </main>
 
-                <StatusBar tab={activeTab} onChangeFileType={handleChangeFileType} />
+                {showStatusBar && (
+                  <StatusBar tab={activeTab} onChangeFileType={handleChangeFileType} />
+                )}
               </div>
             </div>
           </>
@@ -1414,12 +1587,23 @@ export function App() {
           onWordWrapChange={setWordWrap}
           theme={theme}
           onThemeChange={setTheme}
+          navLayout={navLayout}
+          onNavLayoutChange={setNavLayout}
           fontSize={fontSize}
           onFontSizeChange={setFontSize}
+          editorFontFamily={editorFontFamily}
+          onEditorFontFamilyChange={setEditorFontFamily}
+          editorLineHeight={editorLineHeight}
+          onEditorLineHeightChange={setEditorLineHeight}
+          showLineNumbers={showLineNumbers}
+          onShowLineNumbersChange={setShowLineNumbers}
+          showStatusBar={showStatusBar}
+          onShowStatusBarChange={setShowStatusBar}
           highContrast={highContrast}
           onHighContrastChange={setHighContrast}
           reducedMotion={reducedMotion}
           onReducedMotionChange={setReducedMotion}
+          setupCompleted={setupCompleted}
           winStatus={winStatus}
           onToggleContextMenu={handleToggleContextMenu}
           onRegisterDefaultApp={handleRegisterDefaultApp}

@@ -100,7 +100,7 @@ export const TabBar: React.FC<TabBarProps> = ({
     <div
       role="tablist"
       aria-label="Open files"
-      className="flex h-9 items-end gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2 pt-1 select-none"
+      className="notawa-panel-enter flex h-9 items-end gap-1 overflow-x-auto border-b border-border bg-[var(--chrome)] px-2 pt-1 select-none"
     >
       {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTabId;
